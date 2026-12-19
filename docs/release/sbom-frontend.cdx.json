@@ -12799,12 +12799,12 @@
     },
     {
       "type": "file",
-      "name": "frontend/dist/assets/index-ifNwTfS7.js",
-      "bom-ref": "file:frontend/dist/assets/index-ifNwTfS7.js",
+      "name": "frontend/dist/assets/index-CwmxZaJP.js",
+      "bom-ref": "file:frontend/dist/assets/index-CwmxZaJP.js",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e582be742667d72cfcd51a633cd348d9a0554f60989851366d336a5aca5ab412"
+          "content": "735b32d4513ea6d209d7a94b7cc10813e73c75b6d6e7e1a0f92a04d2d6faf078"
         }
       ],
       "licenses": [
@@ -12984,7 +12984,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "d5907d56b64715054e88a9425434a1950a8e2105f0ef8e7b7b11756638ca3c77"
+          "content": "04cbfe9cb4e26279370ae821b34ccd8119fc26acf6d233fec1a8c14a2150f1c7"
         }
       ],
       "licenses": [

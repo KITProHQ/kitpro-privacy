@@ -15,7 +15,7 @@ This guide walks through installing KITPro Privacy Community Edition on a Linux 
 
 ## 2. Get the Release and Initialize Secrets
 
-Once the public release is available, the official repository is `https://github.com/KITProHQ/kitpro-privacy`. For the exact alpha tag, you can clone it:
+The official repository is `https://github.com/KITProHQ/kitpro-privacy`. For the exact alpha tag, clone it:
 
 ```bash
 git clone --branch v0.1.0-alpha.1 --depth 1 https://github.com/KITProHQ/kitpro-privacy.git

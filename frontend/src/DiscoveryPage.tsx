@@ -262,7 +262,7 @@ export default function DiscoveryPage({
             <Search size={16} aria-hidden="true" />
             <input
               aria-label="Filter discovery brokers"
-              placeholder="Filter brokers (e.g., Whitepages, Acxiom)"
+              placeholder="Filter imported broker contacts"
               value={brokerSearch}
               onChange={(e) => setBrokerSearch(e.target.value)}
             />
