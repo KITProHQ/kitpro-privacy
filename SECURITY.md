@@ -4,7 +4,7 @@ The current public alpha release is `v0.1.0-alpha.1`.
 
 ## Private Vulnerability Reporting
 
-Use **Private Vulnerability Reporting** on the [repository Security tab](https://github.com/KITProHQ/kitpro-privacy/security). Select **Report a vulnerability** to submit details privately. If that option is unavailable, contact the maintainer through an established private channel and do not post exploit details in a public issue.
+Use **Private Vulnerability Reporting** on the [repository Security tab](https://github.com/KITProHQ/kitpro-privacy/security). Select **Report a vulnerability** to submit details privately. If that option is unavailable, email [support@kitpro.us](mailto:support@kitpro.us) with a brief description and arrange a private way to share sensitive details. Do not post exploit details in a public issue.
 
 ## What to Include (and Exclude)
 
