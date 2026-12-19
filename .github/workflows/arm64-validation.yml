@@ -1,0 +1,37 @@
+name: arm64-validation
+on:
+  workflow_dispatch:
+jobs:
+  arm64-runtime:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r backend/requirements-dev.txt
+      - run: pytest -q tests/integration
+      - run: npm ci && npm run lint && npm test && npm run build
+        working-directory: frontend
+      - run: python3 scripts/init_env.py
+      - run: KITPRO_PORT=18787 docker compose -p kpp-arm64 up --build -d
+      - run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:18787/api/v1/health && exit 0
+            sleep 1
+          done
+          exit 1
+      - run: |
+          docker compose -p kpp-arm64 restart kitpro-privacy
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:18787/api/v1/health && exit 0
+            sleep 1
+          done
+          exit 1
+      - if: always()
+        run: docker compose -p kpp-arm64 down -v

@@ -1,0 +1,20 @@
+name: Feature Request
+description: Suggest an improvement to KITPro Privacy Community Edition.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please avoid including personal information, real broker URLs with personal records, or credentials. Note that KITPro Privacy does not implement CAPTCHA/anti-bot bypasses or unattended bulk scraping.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution or workflow
+    validations:
+      required: true

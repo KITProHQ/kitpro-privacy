@@ -1,0 +1,38 @@
+name: Bug Report
+description: Report a reproducible defect using synthetic data only (never attach personal info or secrets).
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy warning:** Never paste real names, emails, addresses, broker replies, `.env`, `KITPRO_DATA_KEY`, `KITPRO_SETUP_TOKEN`, or `.sqlite3` / `.kppbackup` files. Use synthetic `@example.com` data only.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.1.0-alpha.1
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform & deployment method
+      options:
+        - Docker Compose (linux/amd64)
+        - Native Python / systemd (linux/amd64)
+        - Other (please note — may be unqualified)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce (synthetic only)
+      description: Clear steps to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true

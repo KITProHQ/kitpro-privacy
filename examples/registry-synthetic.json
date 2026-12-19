@@ -1,0 +1,16 @@
+{
+  "source_name": "KITPro synthetic import example",
+  "source_url": "https://example.invalid/registry-example",
+  "revision": "example-1",
+  "brokers": [
+    {
+      "id": "example-directory-one",
+      "name": "Example Directory One",
+      "email": "privacy@example.invalid",
+      "website": "https://example.invalid/",
+      "rights_url": "https://example.invalid/privacy",
+      "source": "Fictional documentation fixture",
+      "coverage": []
+    }
+  ]
+}

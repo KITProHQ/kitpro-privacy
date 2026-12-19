@@ -1,0 +1,28 @@
+services:
+  kitpro-privacy:
+    build: .
+    image: kitpro-privacy:local
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "127.0.0.1:${KITPRO_PORT:-8787}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      KITPRO_DATA_DIR: /data
+    volumes:
+      - kitpro_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  kitpro_data:
