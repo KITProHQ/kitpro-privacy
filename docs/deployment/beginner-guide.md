@@ -18,18 +18,18 @@ This guide walks through installing KITPro Privacy Community Edition on a Linux 
 The official repository is `https://github.com/KITProHQ/kitpro-privacy`. For the exact alpha tag, clone it:
 
 ```bash
-git clone --branch v0.1.0-alpha.1 --depth 1 https://github.com/KITProHQ/kitpro-privacy.git
+git clone --branch v0.1.0-alpha.2 --depth 1 https://github.com/KITProHQ/kitpro-privacy.git
 cd kitpro-privacy
 python3 scripts/init_env.py
 ```
 
 Alternatively, download the source archive and `SHA256SUMS` from the tagged GitHub pre-release, check the archive hash with `sha256sum -c SHA256SUMS`, then extract it as shown below. The archive may be in your Downloads directory; run these commands from the directory containing both downloads.
 
-From the verified release source archive (`kitpro-privacy-v0.1.0-alpha.1-source.tar.gz`):
+From the verified release source archive (`kitpro-privacy-v0.1.0-alpha.2-source.tar.gz`):
 
 ```bash
 mkdir -p ~/kitpro-privacy
-tar -xzf kitpro-privacy-v0.1.0-alpha.1-source.tar.gz -C ~/kitpro-privacy
+tar -xzf kitpro-privacy-v0.1.0-alpha.2-source.tar.gz -C ~/kitpro-privacy
 cd ~/kitpro-privacy
 python3 scripts/init_env.py
 ```
@@ -50,7 +50,7 @@ docker compose ps
 curl -fsS http://127.0.0.1:8787/api/v1/health
 ```
 
-Expected response: `{"status":"ok","version":"0.1.0-alpha.1"}`.
+Expected response: `{"status":"ok","version":"0.1.0-alpha.2"}`.
 
 ## 4. Create Your First Account & Start the Privacy Journey
 
@@ -68,7 +68,9 @@ Expected response: `{"status":"ok","version":"0.1.0-alpha.1"}`.
    - **Online Accounts & Reports** (track account closures and redacted reports)
    - **Settings → Download Encrypted Backup** (save `.kppbackup` separately from `.env`)
 
-The public alpha starts with **zero broker contacts**. The nine public profile/hash discovery adapters are separate from broker lookups. To add your own lawfully obtained contacts, follow the [local registry import guide](registry-import.md); it includes a synthetic example and a review step. Never assume an imported listing proves exposure.
+`v0.1.0-alpha.2` seeds **316** independently sourced directory records (`2026-12-23.1`); **227** have an exactly corroborated organizational role email or rights URL. There are **0** qualified broker-specific automated lookups; the nine public profile/hash discovery adapters are separate from broker lookups. To add your own lawfully obtained contacts, follow the [local registry import guide](registry-import.md); it includes a synthetic example and a review step. Never assume a listing proves exposure.
+
+If the topbar chip reads **Automation paused**, queued authorized scans remain waiting until you click **Resume automation** on the Dashboard, Auto-Discovery panel, or Automation page.
 
 ## 5. Back Up and Verify Your Data
 
@@ -79,6 +81,8 @@ cat kitpro-privacy.kppbackup | docker compose exec -T kitpro-privacy python -m s
 ```
 
 ## 6. Upgrade Safely
+
+Upgrading from `v0.1.0-alpha.1`? See the dedicated [Alpha.1 to Alpha.2 Upgrade Guide](upgrade-alpha1-to-alpha2.md).
 
 1. Take and verify an encrypted backup (step 5) and confirm your `.env` backup is intact.
 2. Stop the container: `docker compose stop kitpro-privacy`

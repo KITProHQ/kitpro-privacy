@@ -428,7 +428,7 @@ def test_consolidated_v9_to_v11_migration_key_rotation_and_reminders(
     db.migrate()
     with db.transaction() as conn:
         ver = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-        assert ver == 16
+        assert ver == 17
         # Existing profile preserved
         assert (
             conn.execute(

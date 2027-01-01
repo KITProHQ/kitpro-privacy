@@ -1,4 +1,4 @@
-export default function KitproMark({ size = 34 }: { size?: number }) {
+export default function KitproMark({ size = 32 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -13,13 +13,16 @@ export default function KitproMark({ size = 34 }: { size?: number }) {
         width="33"
         height="33"
         rx="2"
-        fill="#14263D"
-        stroke="#71859D"
+        fill="var(--ink)"
+        stroke="var(--rule-strong)"
         strokeWidth="1.5"
       />
-      <path d="M9 9H13.5V27H9V9Z" fill="#F5F7FA" />
-      <path d="M15.5 18L24.5 9H28.5L19.5 18L28.5 27H24.5L15.5 18Z" fill="#77B7F4" />
-      <rect x="24" y="9" width="4" height="4" fill="#F5B84B" />
+      <path d="M9 9H13.5V27H9V9Z" fill="var(--paper)" />
+      <path
+        d="M15.5 18L24.5 9H28.5L19.5 18L28.5 27H24.5L15.5 18Z"
+        fill="var(--accent-mark)"
+      />
+      <rect x="24" y="9" width="4" height="4" fill="var(--warning-mark)" />
     </svg>
   );
 }

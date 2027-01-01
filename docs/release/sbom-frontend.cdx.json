@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "kitpro-privacy-frontend",
-      "version": "0.1.0-alpha.1",
+      "version": "0.1.0-alpha.2",
       "licenses": [
         {
           "license": {
@@ -12727,6 +12727,60 @@
     },
     {
       "type": "file",
+      "name": "frontend/public/fonts/NotoSerif-Bold.ttf",
+      "bom-ref": "file:frontend/public/fonts/NotoSerif-Bold.ttf",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "96656aa5cec8f1d6fd0e804c1fad397e1a1cfa082e6642124e0bda68cd8363ce"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "frontend/public/fonts/NotoSerif-Medium.ttf",
+      "bom-ref": "file:frontend/public/fonts/NotoSerif-Medium.ttf",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "afed2854f24565479063b854b22a21ec88673d9413fd3eb7a5b2a3b00f4dd64b"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "frontend/public/fonts/NotoSerif-Regular.ttf",
+      "bom-ref": "file:frontend/public/fonts/NotoSerif-Regular.ttf",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
       "name": "frontend/public/fonts/licenses/Archivo-OFL.txt",
       "bom-ref": "file:frontend/public/fonts/licenses/Archivo-OFL.txt",
       "hashes": [
@@ -12781,12 +12835,30 @@
     },
     {
       "type": "file",
-      "name": "frontend/dist/assets/index-B8L8twdK.css",
-      "bom-ref": "file:frontend/dist/assets/index-B8L8twdK.css",
+      "name": "frontend/public/fonts/licenses/NotoSerif-OFL.txt",
+      "bom-ref": "file:frontend/public/fonts/licenses/NotoSerif-OFL.txt",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "880337a2486ca8393284706b003a15cfbd28c17c73b081198c7de7e8214c0cdd"
+          "content": "9e73c367ca79c54f9bce96d879b7a7f7fa279119ed4b3e61299f061b34f361cb"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "frontend/dist/assets/index-BOs-VRKO.css",
+      "bom-ref": "file:frontend/dist/assets/index-BOs-VRKO.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "07d49dbc94432afe64e34091a31f92917bb7ccff61ebfb8d4726eb0706320e6c"
         }
       ],
       "licenses": [
@@ -12799,12 +12871,12 @@
     },
     {
       "type": "file",
-      "name": "frontend/dist/assets/index-CwmxZaJP.js",
-      "bom-ref": "file:frontend/dist/assets/index-CwmxZaJP.js",
+      "name": "frontend/dist/assets/index-DU4ZDR_a.js",
+      "bom-ref": "file:frontend/dist/assets/index-DU4ZDR_a.js",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "735b32d4513ea6d209d7a94b7cc10813e73c75b6d6e7e1a0f92a04d2d6faf078"
+          "content": "45ddff2f306187df6a10d634906a2277e66b2e3a86bd0905c206482afbf2f627"
         }
       ],
       "licenses": [
@@ -12925,6 +12997,60 @@
     },
     {
       "type": "file",
+      "name": "frontend/dist/fonts/NotoSerif-Bold.ttf",
+      "bom-ref": "file:frontend/dist/fonts/NotoSerif-Bold.ttf",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "96656aa5cec8f1d6fd0e804c1fad397e1a1cfa082e6642124e0bda68cd8363ce"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "See bundled font license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "frontend/dist/fonts/NotoSerif-Medium.ttf",
+      "bom-ref": "file:frontend/dist/fonts/NotoSerif-Medium.ttf",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "afed2854f24565479063b854b22a21ec88673d9413fd3eb7a5b2a3b00f4dd64b"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "See bundled font license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "frontend/dist/fonts/NotoSerif-Regular.ttf",
+      "bom-ref": "file:frontend/dist/fonts/NotoSerif-Regular.ttf",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "See bundled font license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
       "name": "frontend/dist/fonts/licenses/Archivo-OFL.txt",
       "bom-ref": "file:frontend/dist/fonts/licenses/Archivo-OFL.txt",
       "hashes": [
@@ -12979,12 +13105,30 @@
     },
     {
       "type": "file",
+      "name": "frontend/dist/fonts/licenses/NotoSerif-OFL.txt",
+      "bom-ref": "file:frontend/dist/fonts/licenses/NotoSerif-OFL.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9e73c367ca79c54f9bce96d879b7a7f7fa279119ed4b3e61299f061b34f361cb"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "See bundled font license"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
       "name": "frontend/dist/index.html",
       "bom-ref": "file:frontend/dist/index.html",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "04cbfe9cb4e26279370ae821b34ccd8119fc26acf6d233fec1a8c14a2150f1c7"
+          "content": "ec8812883f4b2f9ce9fb27e6216e495f569f3cb402f1042434f34701247595f9"
         }
       ],
       "licenses": [

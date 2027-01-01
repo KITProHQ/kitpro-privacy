@@ -53,7 +53,7 @@ describe("UI components", () => {
 
   it("renders RegistryManager controls", () => {
     const html = renderToStaticMarkup(<RegistryManager onChanged={() => {}} />);
-    expect(html).toContain("preloads no broker contacts");
+    expect(html).toContain("independently corroborated organizations");
     expect(html).toContain("Preview JSON file");
     expect(html).toContain("Import history");
   });
@@ -81,7 +81,7 @@ describe("UI components", () => {
   it("renders KitproMark SVG and CampaignsPage loading shell", () => {
     const markHtml = renderToStaticMarkup(<KitproMark size={32} />);
     expect(markHtml).toContain("<svg");
-    expect(markHtml).toContain("#F5B84B");
+    expect(markHtml).toContain("var(--warning-mark)");
 
     const campHtml = renderToStaticMarkup(
       <CampaignsPage

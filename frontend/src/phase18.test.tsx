@@ -83,7 +83,7 @@ describe("Phase 18 Intelligence, Action Center & UX", () => {
       expect(screen.getByText(/1 unknown status \(not proven clean\)/i)).toBeTruthy();
     });
     expect(screen.getByText("Disclosure approval")).toBeTruthy();
-    expect(screen.getByText("Recent Privacy Developments")).toBeTruthy();
+    expect(screen.getByText(/Recent.*developments/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
   });
 

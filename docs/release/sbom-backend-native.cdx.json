@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "kitpro-privacy-backend",
-      "version": "0.1.0-alpha.1",
+      "version": "0.1.0-alpha.2",
       "licenses": [
         {
           "license": {
@@ -539,6 +539,24 @@
         {
           "license": {
             "name": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "registry/kitpro-broker-registry-v1.json",
+      "bom-ref": "file:registry/kitpro-broker-registry-v1.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3e404bc53bb9d5ac44ce067ab2c40d559fc2bbc3c798909d3c38731ae5395a17"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "CC-BY-4.0"
           }
         }
       ]

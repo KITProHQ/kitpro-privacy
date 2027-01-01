@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Play, SkipForward } from "lucide-react";
 import { api } from "./api";
+import { StateTag } from "./LedgerPrimitives";
 
 export interface JourneyStep {
   id: string;
@@ -14,9 +15,9 @@ export interface JourneyStep {
 }
 
 const PHASE_LABELS: Record<JourneyStep["phase"], string> = {
-  setup: "1. Setup & Safety",
-  discover_act: "2. Discover & Act",
-  monitor_protect: "3. Monitor & Protect",
+  setup: "Setup & safety",
+  discover_act: "Discover & act",
+  monitor_protect: "Monitor & protect",
 };
 
 export default function PrivacyJourney({
@@ -88,18 +89,18 @@ export default function PrivacyJourney({
 
   if (onboarding.dismissed) {
     return (
-      <section className="panel journey-collapsed" aria-label="Privacy Journey">
+      <section className="section-rule journey-collapsed" aria-label="Privacy Journey">
         <div className="row-between">
           <div>
             <strong>Privacy Journey</strong>{" "}
-            <span className="muted">
+            <span className="muted small">
               ({summary.completed} of {summary.total} completed
               {summary.skipped ? `, ${summary.skipped} skipped` : ""})
             </span>
           </div>
           <button
             type="button"
-            className="button secondary"
+            className="button secondary sm"
             onClick={async () => {
               const res = await api("/onboarding", "PUT", { dismissed: false });
               onUpdateOnboarding?.(res);
@@ -158,15 +159,14 @@ export default function PrivacyJourney({
   if (journey.length === 0) return null;
 
   return (
-    <section className="panel journey-panel" aria-labelledby="privacy-journey-heading">
+    <section className="section-rule journey-panel" aria-labelledby="privacy-journey-heading">
       <div className="row-between">
         <div>
           <h2 id="privacy-journey-heading">Guided Privacy Journey</h2>
-          <p className="muted" style={{ marginBottom: 0 }}>
+          <p className="muted small" style={{ marginBottom: 0 }}>
             {summary.completed} of {summary.total} milestones completed
-            {summary.skipped > 0 ? ` · ${summary.skipped} optional skipped` : ""}
-            {" · "}
-            {summary.required_completed}/{summary.required_total} core setup steps
+            {summary.skipped > 0 ? `, ${summary.skipped} optional skipped` : ""}
+            {` (${summary.required_completed}/${summary.required_total} core setup steps)`}
           </p>
         </div>
         <div className="actions wrap" style={{ marginTop: 0 }}>
@@ -174,6 +174,7 @@ export default function PrivacyJourney({
             <select
               aria-label="Privacy Journey profile"
               value={String(selectedProfileId)}
+              style={{ width: "auto", minWidth: 180 }}
               onChange={(e) => setSelectedProfileId(Number(e.target.value))}
             >
               <option value="0">All profiles (overview)</option>
@@ -187,7 +188,7 @@ export default function PrivacyJourney({
           {onLaunchWorkflow && (
             <button
               type="button"
-              className="button secondary"
+              className="button secondary sm"
               onClick={() =>
                 onLaunchWorkflow("privacy_journey", selectedProfileId)
               }
@@ -198,7 +199,7 @@ export default function PrivacyJourney({
           {nextStep && (
             <button
               type="button"
-              className="button"
+              className="button sm"
               onClick={() => goStep(nextStep)}
             >
               Continue: {nextStep.title}
@@ -206,7 +207,7 @@ export default function PrivacyJourney({
           )}
           <button
             type="button"
-            className="button secondary"
+            className="button quiet sm"
             onClick={onDismissChecklist}
           >
             Hide checklist
@@ -238,7 +239,7 @@ export default function PrivacyJourney({
                 aria-expanded={isOpen}
                 onClick={() => setExpandedPhase(isOpen ? "" : phase)}
               >
-                <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                   {isOpen ? (
                     <ChevronDown size={15} aria-hidden="true" />
                   ) : (
@@ -246,12 +247,12 @@ export default function PrivacyJourney({
                   )}
                   <strong>{PHASE_LABELS[phase]}</strong>
                 </span>
-                <span className="pill">
+                <span className="mono muted small">
                   {doneInPhase}/{steps.length}
                 </span>
               </button>
               {isOpen && (
-                <div className="checklist" style={{ marginTop: 8 }}>
+                <div className="checklist">
                   {steps.map((step) => (
                     <div
                       key={step.id}
@@ -268,16 +269,12 @@ export default function PrivacyJourney({
                           )}
                         </span>
                         <div>
-                          <div>
-                            <strong>{step.title}</strong>{" "}
-                            {step.optional && (
-                              <span className="pill">Optional</span>
-                            )}
-                            {step.status === "skipped" && (
-                              <span className="pill">Skipped</span>
-                            )}
+                          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                            <strong>{step.title}</strong>
+                            {step.optional && <StateTag>Optional</StateTag>}
+                            {step.status === "skipped" && <StateTag>Skipped</StateTag>}
                           </div>
-                          <div className="muted" style={{ fontSize: "0.85rem" }}>
+                          <div className="muted small" style={{ marginTop: 2 }}>
                             {step.summary}
                           </div>
                         </div>
@@ -286,7 +283,7 @@ export default function PrivacyJourney({
                         {step.optional && step.status !== "completed" && (
                           <button
                             type="button"
-                            className="button secondary"
+                            className="button quiet sm"
                             disabled={busyStep === step.id}
                             onClick={() => toggleSkip(step)}
                           >
@@ -295,7 +292,7 @@ export default function PrivacyJourney({
                         )}
                         <button
                           type="button"
-                          className="button secondary"
+                          className="button secondary sm"
                           onClick={() => goStep(step)}
                         >
                           {step.status === "completed" ? "Revisit" : step.cta}

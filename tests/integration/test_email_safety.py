@@ -275,7 +275,7 @@ def test_v7_to_v8_migration_preserves_data(tmp_path, monkeypatch):
     with db.transaction() as conn:
         assert (
             conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-            == 16
+            == 17
         )
         rows = db.rows(conn, "SELECT name,email FROM profiles")
         assert len(rows) == 1

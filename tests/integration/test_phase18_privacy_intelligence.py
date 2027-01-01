@@ -338,7 +338,7 @@ def test_full_phase18_synthetic_lifecycle_and_security(client, tmp_path, monkeyp
         bak = tmp_path / "phase18.kppbackup"
         backup_mod.backup(str(bak))
         v = backup_mod.verify(str(bak))
-        assert v["ok"] is True and v["schema_version"] == 16
+        assert v["ok"] is True and v["schema_version"] == 17
 
         raw_new_key = os.urandom(32)
         db.rotate_key(raw_new_key)
@@ -573,7 +573,7 @@ def test_phase18_1_budget_aliases_isolation_invalidation_recovery_and_migration(
         with db.transaction() as conn:
             assert (
                 conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-                == 16
+                == 17
             )
             inc = conn.execute(
                 "SELECT * FROM breach_incidents WHERE id=?", (bid,)

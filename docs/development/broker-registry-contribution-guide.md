@@ -1,0 +1,5 @@
+# Contributing broker registry corrections
+
+Open a broker correction issue with a public organization name, official domain, the exact field to correct, and a source URL from an official organization or government record. Include the observation date and explain the change. Do not include your own exposure, address, personal email, identity document, mailbox content, credentials, or a broker reply. Use synthetic examples in tests.
+
+Maintainers review source rights, identity/domain match, organization deduplication, safe HTTPS destinations, privacy-channel evidence, and whether the change alters a user disclosure plan. A website or registration alone never qualifies an automated lookup. Only reviewed, attributable records enter the official snapshot; community submissions remain untrusted until qualified. Changes to source pins require explicit license and provenance review. `scripts/build_broker_registry.py` is the current deterministic adapter, and `tests/integration/test_cep003_registry.py` checks core invariants.

@@ -6,22 +6,80 @@ import {
   Play,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   UserCheck,
   XCircle,
 } from "lucide-react";
 import { api } from "./api";
+import {
+  AutomationStatusSnapshot,
+  StateTag,
+  StateTone,
+  StatusNotice,
+} from "./LedgerPrimitives";
+
+function scanTone(status: string): StateTone {
+  switch (status) {
+    case "completed":
+      return "success";
+    case "running":
+    case "queued":
+      return "accent";
+    case "paused":
+    case "interrupted":
+    case "rate_limited":
+    case "waiting":
+      return "warning";
+    case "failed":
+    case "unavailable":
+      return "danger";
+    default:
+      return "neutral";
+  }
+}
+
+function scanLabel(status: string): string {
+  switch (status) {
+    case "queued":
+      return "Queued";
+    case "running":
+      return "Running";
+    case "paused":
+      return "Paused";
+    case "interrupted":
+      return "Interrupted";
+    case "waiting":
+      return "Waiting";
+    case "completed":
+      return "Completed";
+    case "cancelled":
+      return "Cancelled";
+    case "failed":
+      return "Failed";
+    case "rate_limited":
+      return "Rate limited";
+    case "unavailable":
+      return "Unavailable";
+    default:
+      return status.replaceAll("_", " ");
+  }
+}
 
 export default function AutoDiscoveryPanel({
   profileId,
   tick,
   action,
   onNavigateProfiles,
+  automationStatus,
+  onResumeAutomation,
+  onNavigateAutomation,
 }: {
   profileId: string;
   tick: number;
   action: (fn: () => Promise<any>, message?: string) => Promise<void>;
   onNavigateProfiles?: () => void;
+  automationStatus?: AutomationStatusSnapshot | null;
+  onResumeAutomation?: () => Promise<void>;
+  onNavigateAutomation?: () => void;
 }) {
   const [adapters, setAdapters] = useState<any[]>([]);
   const [selectedAdapters, setSelectedAdapters] = useState<string[]>([
@@ -35,6 +93,7 @@ export default function AutoDiscoveryPanel({
   const [breachSources, setBreachSources] = useState<string[]>(["xposedornot"]);
   const [plan, setPlan] = useState<any | null>(null);
   const [approvedPlan, setApprovedPlan] = useState(false);
+  const [resumingGlobal, setResumingGlobal] = useState(false);
 
   const [jobs, setJobs] = useState<any[]>([]);
   const [findings, setFindings] = useState<any[]>([]);
@@ -94,7 +153,9 @@ export default function AutoDiscoveryPanel({
   );
   const latestJob = activeJob || jobs[0] || null;
   const isPolling = Boolean(
-    activeJob && ["queued", "running"].includes(activeJob.status),
+    activeJob &&
+      ["queued", "running"].includes(activeJob.status) &&
+      !automationStatus?.paused,
   );
 
   useEffect(() => {
@@ -117,10 +178,10 @@ export default function AutoDiscoveryPanel({
 
   if (!profileId) {
     return (
-      <section className="panel" aria-label="Automated Discovery Scan">
-        <h2>Automated Privacy Scan</h2>
+      <section className="section-rule" aria-label="Automated Discovery Scan">
+        <h2>Automated discovery scan</h2>
         <p className="muted">
-          Select or create a Privacy Profile above to preview and launch an
+          Select or create a Privacy Profile above to preview and authorize an
           automated discovery scan.
         </p>
       </section>
@@ -129,16 +190,174 @@ export default function AutoDiscoveryPanel({
 
   return (
     <div className="auto-discovery-stack">
-      <section className="panel" aria-label="Configure Automated Discovery Scan">
+      {automationStatus?.paused && (
+        <StatusNotice
+          tone="warning"
+          title="Global automation pause is active"
+          actions={
+            <>
+              {onNavigateAutomation && (
+                <button
+                  type="button"
+                  className="button secondary sm"
+                  onClick={onNavigateAutomation}
+                >
+                  Open Automation
+                </button>
+              )}
+              {onResumeAutomation && (
+                <button
+                  type="button"
+                  className="button sm"
+                  disabled={resumingGlobal}
+                  onClick={async () => {
+                    setResumingGlobal(true);
+                    try {
+                      await onResumeAutomation();
+                      await loadData();
+                    } finally {
+                      setResumingGlobal(false);
+                    }
+                  }}
+                >
+                  {resumingGlobal ? "Resuming…" : "Resume automation"}
+                </button>
+              )}
+            </>
+          }
+        >
+          Queued and paused scans will not execute until global automation is
+          resumed. This is a workspace-wide Emergency Pause, not a scan error.
+          Completed results remain saved.
+        </StatusNotice>
+      )}
+
+      {latestJob && (
+        <section className="section-rule" aria-label="Active or Recent Scan Progress">
+          <div className="response-head">
+            <div>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+                <h2 style={{ marginBottom: 0 }}>Scan #{latestJob.id}</h2>
+                <StateTag tone={scanTone(latestJob.status)}>
+                  {automationStatus?.paused &&
+                  ["queued", "paused"].includes(latestJob.status)
+                    ? `${scanLabel(latestJob.status)} (global pause)`
+                    : scanLabel(latestJob.status)}
+                </StateTag>
+              </div>
+              <p className="muted small" style={{ marginTop: 6, marginBottom: 0 }}>
+                {latestJob.completed_items} of {latestJob.total_items} source(s)
+                checked, {latestJob.findings_count} candidate finding(s)
+                {latestJob.plan_digest ? (
+                  <>
+                    {" "}
+                    — digest{" "}
+                    <span className="mono">
+                      {String(latestJob.plan_digest).slice(0, 18)}
+                    </span>
+                  </>
+                ) : null}
+              </p>
+              {latestJob.error_detail && (
+                <p className="warning-text" style={{ marginTop: 6, marginBottom: 0 }}>
+                  {latestJob.error_detail}
+                </p>
+              )}
+            </div>
+            <div className="actions" style={{ marginTop: 0 }}>
+              <button
+                type="button"
+                className="button secondary sm"
+                onClick={loadData}
+              >
+                <RefreshCw size={14} aria-hidden="true" /> Refresh
+              </button>
+              {["queued", "running"].includes(latestJob.status) && (
+                <button
+                  type="button"
+                  className="button secondary sm"
+                  onClick={() =>
+                    action(async () => {
+                      await api(`/automation/jobs/${latestJob.id}/action`, "POST", {
+                        action: "pause",
+                      });
+                      await loadData();
+                    }, "Scan paused")
+                  }
+                >
+                  <Pause size={14} aria-hidden="true" /> Pause
+                </button>
+              )}
+              {["paused", "interrupted", "rate_limited"].includes(
+                latestJob.status,
+              ) && (
+                <button
+                  type="button"
+                  className="button sm"
+                  onClick={() =>
+                    action(async () => {
+                      await api(`/automation/jobs/${latestJob.id}/action`, "POST", {
+                        action: "resume",
+                      });
+                      await loadData();
+                    }, "Scan resumed")
+                  }
+                >
+                  <Play size={14} aria-hidden="true" /> Resume
+                </button>
+              )}
+              {["queued", "running", "paused", "rate_limited"].includes(
+                latestJob.status,
+              ) && (
+                <button
+                  type="button"
+                  className="button quiet sm"
+                  onClick={() =>
+                    action(async () => {
+                      await api(`/automation/jobs/${latestJob.id}/action`, "POST", {
+                        action: "cancel",
+                      });
+                      await loadData();
+                    }, "Scan cancelled")
+                  }
+                >
+                  <XCircle size={14} aria-hidden="true" /> Cancel
+                </button>
+              )}
+            </div>
+          </div>
+          <div
+            className={`progress-track${
+              latestJob.status === "paused" || automationStatus?.paused
+                ? " paused"
+                : ""
+            }`}
+            aria-hidden="true"
+          >
+            <div
+              className="progress-fill"
+              style={{
+                width: `${
+                  latestJob.total_items > 0
+                    ? Math.round(
+                        (latestJob.completed_items / latestJob.total_items) * 100,
+                      )
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+        </section>
+      )}
+
+      <section className="section-rule" aria-label="Configure Automated Discovery Scan">
         <div className="response-head">
           <div>
-            <h2>
-              <Sparkles size={18} /> Automated Discovery Scan
-            </h2>
-            <p className="muted">
-              Query documented public APIs and email-hash/breach metadata
-              asynchronously with conservative pacing. You can leave this page
-              while approved work continues.
+            <h2>Automated Discovery Scan</h2>
+            <p className="muted small">
+              Inspect every destination and identifier disclosed before starting
+              a background scan. Zero broker-specific automated lookups are
+              currently qualified in the registry.
             </p>
           </div>
           {onNavigateProfiles && (
@@ -147,16 +366,16 @@ export default function AutoDiscoveryPanel({
               className="button secondary sm"
               onClick={onNavigateProfiles}
             >
-              Edit Profile Usernames
+              Edit profile usernames
             </button>
           )}
         </div>
 
-        <div className="grid-2" style={{ marginTop: 12 }}>
-          <div className="session-planner">
-            <h3>1. Select Automated Sources</h3>
-            <p className="muted">
-              Public developer & identity APIs (require usernames on your
+        <div className="spread" style={{ marginTop: 16 }}>
+          <div>
+            <h3>1. Select sources</h3>
+            <p className="muted small">
+              Public developer and identity APIs (require usernames on your
               profile, except Gravatar which hashes your email locally):
             </p>
             <div className="checks-col">
@@ -169,12 +388,12 @@ export default function AutoDiscoveryPanel({
                   />
                   <span>
                     <strong>{ad.name}</strong>{" "}
-                    <span className="muted">({ad.capability_tier})</span>
+                    <span className="muted small">({ad.capability_tier})</span>
                   </span>
                 </label>
               ))}
             </div>
-            <h3 style={{ marginTop: 14 }}>Breach Metadata Sources</h3>
+            <h3 style={{ marginTop: 16 }}>Breach metadata sources</h3>
             <div className="checks-col">
               <label className="check">
                 <input
@@ -195,38 +414,52 @@ export default function AutoDiscoveryPanel({
             </div>
           </div>
 
-          <div className="session-planner">
-            <h3>2. Review Exact Disclosure Plan</h3>
+          <div className="detail-sheet">
+            <h3 style={{ marginBottom: 8 }}>2. Review exact disclosure plan</h3>
             {!plan ? (
-              <p className="muted">Calculating disclosure plan…</p>
+              <p className="muted small">Calculating disclosure plan…</p>
             ) : (
               <>
-                <p>
-                  <strong>{plan.planned_count}</strong> destination(s) ready ·{" "}
-                  <strong>{plan.skipped_count}</strong> skipped · Est.{" "}
-                  {plan.estimated_seconds}s
+                <p className="small">
+                  <strong>{plan.planned_count}</strong> destination(s) ready,{" "}
+                  <strong>{plan.skipped_count}</strong> skipped. Estimated
+                  runtime: {plan.estimated_seconds}s.
                 </p>
                 {plan.planned_items.length > 0 ? (
-                  <ul className="compact-list">
-                    {plan.planned_items.map((item: any, idx: number) => (
-                      <li key={idx}>
-                        <strong>{item.destination_name}</strong> — discloses{" "}
-                        <code>{item.disclosed_fields.join(", ")}</code>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="table-wrap" style={{ marginTop: 10 }}>
+                    <table style={{ minWidth: 0 }}>
+                      <thead>
+                        <tr>
+                          <th>Destination</th>
+                          <th>Discloses</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {plan.planned_items.map((item: any, idx: number) => (
+                          <tr key={idx}>
+                            <td>
+                              <strong>{item.destination_name}</strong>
+                            </td>
+                            <td className="mono small">
+                              {item.disclosed_fields.join(", ")}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : (
-                  <p className="muted">
+                  <p className="muted small">
                     No ready targets. Add public usernames to your profile or
                     enable a breach source.
                   </p>
                 )}
                 {plan.skipped_items.length > 0 && (
-                  <details style={{ marginTop: 8 }}>
-                    <summary className="muted">
+                  <details style={{ marginTop: 12 }}>
+                    <summary className="muted small">
                       Skipped sources ({plan.skipped_items.length})
                     </summary>
-                    <ul className="compact-list">
+                    <ul className="compact-list small">
                       {plan.skipped_items.map((s: any, i: number) => (
                         <li key={i} className="muted">
                           {s.target}: {s.reason}
@@ -235,10 +468,10 @@ export default function AutoDiscoveryPanel({
                     </ul>
                   </details>
                 )}
-                <p className="muted mono" style={{ marginTop: 8, fontSize: "0.78rem" }}>
+                <p className="muted mono small" style={{ marginTop: 12 }}>
                   Plan digest: {String(plan.plan_digest || "").slice(0, 20)}…
                 </p>
-                <label className="check" style={{ marginTop: 8 }}>
+                <label className="check" style={{ marginTop: 12 }}>
                   <input
                     type="checkbox"
                     checked={approvedPlan}
@@ -250,7 +483,7 @@ export default function AutoDiscoveryPanel({
                     identifiers.
                   </span>
                 </label>
-                <div className="actions" style={{ marginTop: 10 }}>
+                <div className="actions">
                   <button
                     type="button"
                     className="button"
@@ -277,109 +510,11 @@ export default function AutoDiscoveryPanel({
         </div>
       </section>
 
-      {latestJob && (
-        <section className="panel" aria-label="Active or Recent Scan Progress">
-          <div className="response-head">
-            <div>
-              <h3>
-                Scan #{latestJob.id} —{" "}
-                <span className={`pill ${latestJob.status}`}>
-                  {latestJob.status}
-                </span>
-              </h3>
-              <p className="muted">
-                Progress: {latestJob.completed_items} / {latestJob.total_items}{" "}
-                source(s) checked · {latestJob.findings_count} candidate
-                finding(s)
-              </p>
-              {latestJob.error_detail && (
-                <p className="warning-text">{latestJob.error_detail}</p>
-              )}
-            </div>
-            <div className="actions">
-              <button
-                type="button"
-                className="button secondary sm"
-                onClick={loadData}
-              >
-                <RefreshCw size={14} /> Refresh
-              </button>
-              {["queued", "running"].includes(latestJob.status) && (
-                <button
-                  type="button"
-                  className="button secondary sm"
-                  onClick={() =>
-                    action(async () => {
-                      await api(`/automation/jobs/${latestJob.id}/action`, "POST", {
-                        action: "pause",
-                      });
-                      await loadData();
-                    }, "Scan paused")
-                  }
-                >
-                  <Pause size={14} /> Pause
-                </button>
-              )}
-              {["paused", "interrupted", "rate_limited"].includes(
-                latestJob.status,
-              ) && (
-                <button
-                  type="button"
-                  className="button sm"
-                  onClick={() =>
-                    action(async () => {
-                      await api(`/automation/jobs/${latestJob.id}/action`, "POST", {
-                        action: "resume",
-                      });
-                      await loadData();
-                    }, "Scan resumed")
-                  }
-                >
-                  <Play size={14} /> Resume
-                </button>
-              )}
-              {["queued", "running", "paused", "rate_limited"].includes(
-                latestJob.status,
-              ) && (
-                <button
-                  type="button"
-                  className="button secondary sm"
-                  onClick={() =>
-                    action(async () => {
-                      await api(`/automation/jobs/${latestJob.id}/action`, "POST", {
-                        action: "cancel",
-                      });
-                      await loadData();
-                    }, "Scan cancelled")
-                  }
-                >
-                  <XCircle size={14} /> Cancel
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="progress-track" aria-hidden="true">
-            <div
-              className="progress-fill"
-              style={{
-                width: `${
-                  latestJob.total_items > 0
-                    ? Math.round(
-                        (latestJob.completed_items / latestJob.total_items) * 100,
-                      )
-                    : 0
-                }%`,
-              }}
-            />
-          </div>
-        </section>
-      )}
-
-      <section className="panel" aria-label="Candidate Discovery Findings">
+      <section className="section-rule" aria-label="Candidate Discovery Findings">
         <div className="response-head">
           <div>
-            <h3>Candidate Findings Review</h3>
-            <p className="muted">
+            <h2>Candidate Findings Review</h2>
+            <p className="muted small">
               Automated scans never auto-confirm matches. Review extracted
               fields and confirm genuine exposures, track as an online account,
               or dismiss.
@@ -388,6 +523,7 @@ export default function AutoDiscoveryPanel({
           <select
             aria-label="Filter findings by status"
             value={findingFilter}
+            style={{ width: "auto", minWidth: 190 }}
             onChange={(e) => setFindingFilter(e.target.value)}
           >
             <option value="candidate">Pending Review</option>
@@ -408,9 +544,19 @@ export default function AutoDiscoveryPanel({
             {findings.map((f) => (
               <article key={f.id} className="finding-card">
                 <div className="response-head">
-                  <div>
-                    <strong>{f.source_name}</strong>{" "}
-                    <span className={`pill ${f.status}`}>{f.status}</span>
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                    <strong>{f.source_name}</strong>
+                    <StateTag
+                      tone={
+                        f.status === "converted_to_exposure"
+                          ? "danger"
+                          : f.status === "converted_to_account"
+                            ? "accent"
+                            : "neutral"
+                      }
+                    >
+                      {f.status.replaceAll("_", " ")}
+                    </StateTag>
                   </div>
                   {f.source_url && (
                     <a
@@ -419,13 +565,13 @@ export default function AutoDiscoveryPanel({
                       rel="noreferrer noopener"
                       className="button secondary sm"
                     >
-                      Inspect <ExternalLink size={13} />
+                      Inspect <ExternalLink size={13} aria-hidden="true" />
                     </a>
                   )}
                 </div>
-                <p>{f.summary}</p>
+                <p style={{ marginTop: 8 }}>{f.summary}</p>
                 {f.exposed_categories_list?.length > 0 && (
-                  <p className="muted">
+                  <p className="muted small">
                     Categories:{" "}
                     {f.exposed_categories_list.map((c: string) => (
                       <span key={c} className="tag-chip">
@@ -441,7 +587,7 @@ export default function AutoDiscoveryPanel({
                     </pre>
                   )}
                 {f.status === "candidate" && (
-                  <div className="actions" style={{ marginTop: 8 }}>
+                  <div className="actions wrap" style={{ marginTop: 12 }}>
                     <button
                       type="button"
                       className="button sm"
@@ -454,7 +600,7 @@ export default function AutoDiscoveryPanel({
                         }, "Confirmed as exposure")
                       }
                     >
-                      <ShieldAlert size={14} /> Confirm Exposure
+                      <ShieldAlert size={14} aria-hidden="true" /> Confirm Exposure
                     </button>
                     <button
                       type="button"
@@ -468,11 +614,11 @@ export default function AutoDiscoveryPanel({
                         }, "Added to Online Accounts")
                       }
                     >
-                      <UserCheck size={14} /> Track Account
+                      <UserCheck size={14} aria-hidden="true" /> Track Account
                     </button>
                     <button
                       type="button"
-                      className="button secondary sm"
+                      className="button quiet sm"
                       onClick={() =>
                         action(async () => {
                           await api(`/discovery/findings/${f.id}/decision`, "POST", {
@@ -482,7 +628,7 @@ export default function AutoDiscoveryPanel({
                         }, "Finding dismissed")
                       }
                     >
-                      <CheckCircle2 size={14} /> Dismiss
+                      <CheckCircle2 size={14} aria-hidden="true" /> Dismiss
                     </button>
                   </div>
                 )}

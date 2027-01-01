@@ -229,7 +229,7 @@ def test_v11_to_v12_migration_preserves_data(tmp_path, monkeypatch):
     with db.connect() as conn:
         assert (
             conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-            == 16
+            == 17
         )
         assert (
             conn.execute("SELECT name FROM profiles").fetchone()["name"]

@@ -743,6 +743,29 @@ def apply_later_migrations():
                 + "UPDATE breach_incidents SET catalog_identifier=breach_name WHERE source IN ('xposedornot','hibp') AND catalog_identifier='';\n"
                 + " INSERT INTO schema_migrations VALUES (16, datetime('now')); COMMIT;"
             )
+        if current < 17:
+            broker_columns = {
+                row[1] for row in conn.execute("PRAGMA table_info(brokers)")
+            }
+            metadata_column = (
+                "ALTER TABLE brokers ADD COLUMN registry_metadata_json TEXT NOT NULL DEFAULT '{}';\n"
+                if "registry_metadata_json" not in broker_columns
+                else ""
+            )
+            official_column = (
+                "ALTER TABLE brokers ADD COLUMN official_registry INTEGER NOT NULL DEFAULT 0;\n"
+                if "official_registry" not in broker_columns
+                else ""
+            )
+            conn.executescript(
+                "BEGIN; "
+                + metadata_column
+                + official_column
+                + "CREATE INDEX IF NOT EXISTS ix_brokers_name ON brokers(name);\n"
+                + "CREATE TABLE IF NOT EXISTS registry_update_state(id INTEGER PRIMARY KEY CHECK(id=1), current_version TEXT NOT NULL DEFAULT '', available_version TEXT NOT NULL DEFAULT '', sequence INTEGER NOT NULL DEFAULT 0, last_import_id INTEGER, last_checked_at TEXT NOT NULL DEFAULT '', last_success_at TEXT NOT NULL DEFAULT '', last_error TEXT NOT NULL DEFAULT '', update_enabled INTEGER NOT NULL DEFAULT 0, cadence_hours INTEGER NOT NULL DEFAULT 24, endpoint TEXT NOT NULL DEFAULT '');\n"
+                + "INSERT OR IGNORE INTO registry_update_state(id) VALUES (1);\n"
+                + "INSERT INTO schema_migrations VALUES (17, datetime('now')); COMMIT;"
+            )
     finally:
         conn.close()
 

@@ -30,6 +30,7 @@ def client(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(db, "DATA_DIR", tmp_path)
     monkeypatch.setattr(db, "DB_FILE", tmp_path / "privacy.sqlite3")
+    monkeypatch.setenv("KITPRO_DISABLE_BUNDLED_REGISTRY", "1")
     migrate_and_seed()
     seed_synthetic_brokers()
     return LocalClient()
@@ -130,7 +131,7 @@ def test_backup_restore_wrong_key_and_wal_guard(client, tmp_path, monkeypatch):
     archive = tmp_path / "synthetic.kppbackup"
     backup(str(archive))
     info = verify(str(archive))
-    assert info["ok"] is True and info["schema_version"] == 16
+    assert info["ok"] is True and info["schema_version"] == 17
 
     # Ciphertext bit-flip rejected by AES-256-GCM
     corrupt = tmp_path / "corrupt.kppbackup"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck, X } from "lucide-react";
 import { api } from "./api";
 
@@ -26,6 +26,7 @@ export default function NotificationBell({
     unread_count: 0,
     items: [],
   });
+  const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const load = () => {
     api<{ unread_count: number; items: any[] }>("/notifications?limit=25")
@@ -37,8 +38,26 @@ export default function NotificationBell({
     load();
   }, [tick, open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDocClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDocClick);
+    };
+  }, [open]);
+
   return (
-    <div className="notif-wrap">
+    <div className="notif-wrap" ref={wrapRef}>
       <button
         type="button"
         className="button secondary icon-btn notif-trigger"

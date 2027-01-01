@@ -16,15 +16,23 @@ import {
   Moon,
   Plus,
   Search,
-  ChevronRight,
   LogOut,
   HelpCircle,
   SearchCheck,
   ShieldAlert,
   Globe,
   Cpu,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { api, csrf, setCsrf } from "./api";
+import {
+  AutomationStatusChip,
+  AutomationStatusSnapshot,
+  MobileBottomNav,
+  ProvenanceRail,
+  requestToProvenanceStages,
+} from "./LedgerPrimitives";
 import AutomationPage from "./AutomationPage";
 import NotificationBell from "./NotificationBell";
 import RegistryManager from "./RegistryManager";
@@ -90,14 +98,30 @@ const nav: [Page, React.ReactNode][] = [
   ["Settings", <Settings />],
   ["Help Center", <HelpCircle />],
 ];
+const NAV_GROUP_LABELS: Partial<Record<Page, string>> = {
+  Dashboard: "Overview & intelligence",
+  "Broker Directory": "Removal & correspondence",
+  "Privacy Profiles": "Workspace",
+};
 const NAV_DIVIDERS = new Set<Page>(["Online Accounts", "Follow-Ups"]);
 function useData<T>(path: string, refresh = 0) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState("");
   useEffect(() => {
+    let active = true;
     api<T>(path)
-      .then(setData)
-      .catch((e) => setError(e.message));
+      .then((value) => {
+        if (active) {
+          setData(value);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
   }, [path, refresh]);
   return { data, error };
 }
@@ -154,9 +178,38 @@ function App() {
       id: number;
       name: string;
     } | null>(null),
+    [showPassword, setShowPassword] = useState(false),
+    [automationStatus, setAutomationStatus] =
+      useState<AutomationStatusSnapshot | null>(null),
+    [automationUnavailable, setAutomationUnavailable] = useState(false),
     [theme, setTheme] = useState(
       localStorage.getItem("kitpro-theme") || "system",
     );
+  const fetchAutomationStatus = () => {
+    if (!account) return;
+    api<AutomationStatusSnapshot>("/automation/status")
+      .then((res) => {
+        setAutomationStatus(res);
+        setAutomationUnavailable(false);
+      })
+      .catch(() => {
+        setAutomationUnavailable(true);
+      });
+  };
+  useEffect(() => {
+    if (!account) {
+      setAutomationStatus(null);
+      setAutomationUnavailable(false);
+      return;
+    }
+    fetchAutomationStatus();
+  }, [account, tick, page]);
+  const handleResumeAutomation = async () => {
+    await action(async () => {
+      await api("/automation/resume", "POST", {});
+      await fetchAutomationStatus();
+    }, "Automation resumed");
+  };
   const PAGE_WALKTHROUGH: Partial<Record<Page, string>> = {
     Dashboard: "privacy_journey",
     "Privacy Discovery": "privacy_discovery",
@@ -213,11 +266,14 @@ function App() {
       );
   }, []);
   useEffect(() => {
-    document.documentElement.classList.toggle(
-      "dark",
+    const isDark =
       theme === "dark" ||
-        (theme === "system" &&
-          matchMedia("(prefers-color-scheme: dark)").matches),
+      (theme === "system" &&
+        matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.setAttribute(
+      "data-theme",
+      isDark ? "dark" : "light",
     );
     localStorage.setItem("kitpro-theme", theme);
   }, [theme]);
@@ -235,84 +291,139 @@ function App() {
   if (!account)
     return (
       <div className="auth-wrap">
-        <div className="auth-card">
-          <div className="auth-brand">
-            <KitproMark size={34} />
-            <span>KITPRO / PRIVACY</span>
+        <div className="login-shell">
+          <div className="login-thesis">
+            <div className="auth-brand">
+              <KitproMark size={32} />
+              <span>KITPro Privacy</span>
+            </div>
+            <h1>Keep your personal data record under your own roof</h1>
+            <p>
+              A self-hosted ledger for investigating broker exposures,
+              documenting breach incidents, and tracking every removal request
+              from draft through independent verification.
+            </p>
+            <div className="login-ledger-facts">
+              <div>
+                <div className="login-fact-label">Local custody</div>
+                <div className="login-fact-value">Self-hosted</div>
+                <div className="login-fact-note">
+                  Profiles and drafts stay on this server until you approve a
+                  disclosure.
+                </div>
+              </div>
+              <div>
+                <div className="login-fact-label">Verification rule</div>
+                <div className="login-fact-value">Evidence first</div>
+                <div className="login-fact-note">
+                  Sent requests and broker claims stay distinct from verified
+                  removals.
+                </div>
+              </div>
+            </div>
           </div>
-          <h1>Privacy on your terms.</h1>
-          <p className="muted">
-            Self-hosted broker request management. Your profile stays on this
-            server unless you explicitly send a request.
-          </p>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              try {
-                const x: any = await api(
-                  setup ? "/auth/setup" : "/auth/login",
-                  "POST",
-                  {
-                    username: f.get("username"),
-                    password: f.get("password"),
-                    setup_token: setup ? f.get("setup_token") : undefined,
-                  },
-                );
-                setCsrf(x.csrf);
-                setSetup(false);
-                setAccount(x);
-              } catch (e: any) {
-                setError(e.message);
-              }
-            }}
-          >
-            <label>
-              Username
-              <input
-                name="username"
-                autoComplete="username"
-                required
-                minLength={3}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                name="password"
-                autoComplete={setup ? "new-password" : "current-password"}
-                required
-                minLength={12}
-              />
-            </label>
-            {setup && (
-              <label>
-                Private setup token
-                <input
-                  type="password"
-                  name="setup_token"
-                  autoComplete="off"
-                  required
-                  aria-describedby="setup-hint"
-                />
-              </label>
-            )}
-            {error && (
-              <p role="alert" className="error">
-                {error}
+          <div>
+            <div className="auth-theme-row">
+              <button
+                type="button"
+                className="button quiet sm"
+                aria-label="Toggle theme"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              >
+                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+                <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+              </button>
+            </div>
+            <div className="login-form-box">
+              <h2>
+                {setup ? "Create local workspace account" : "Sign in to local workspace"}
+              </h2>
+              <p className="muted small" style={{ marginBottom: 0 }}>
+                Local authentication only. No cloud account, external fonts, or
+                telemetry.
               </p>
-            )}
-            <Button type="submit">
-              {setup ? "Create local account" : "Sign in"}{" "}
-              <ChevronRight size={16} />
-            </Button>
-          </form>
-          <p className="small muted" id="setup-hint">
-            {setup
-              ? "Create a password of at least 12 characters. Read the one-time setup token from your private .env file."
-              : "Local authentication • no cloud account"}
-          </p>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  try {
+                    const x: any = await api(
+                      setup ? "/auth/setup" : "/auth/login",
+                      "POST",
+                      {
+                        username: f.get("username"),
+                        password: f.get("password"),
+                        setup_token: setup ? f.get("setup_token") : undefined,
+                      },
+                    );
+                    setCsrf(x.csrf);
+                    setSetup(false);
+                    setAccount(x);
+                  } catch (e: any) {
+                    setError(e.message);
+                  }
+                }}
+              >
+                <label>
+                  Username
+                  <input
+                    name="username"
+                    autoComplete="username"
+                    required
+                    minLength={3}
+                  />
+                </label>
+                <div className="field-group">
+                  <label htmlFor="auth-password">Password</label>
+                  <div className="password-field">
+                    <input
+                      id="auth-password"
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      autoComplete={setup ? "new-password" : "current-password"}
+                      required
+                      minLength={12}
+                    />
+                    <button
+                      type="button"
+                      className="password-toggle"
+                      aria-label={showPassword ? "Hide characters" : "Reveal characters"}
+                      title={showPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+                {setup && (
+                  <label>
+                    Private setup token
+                    <input
+                      type="password"
+                      name="setup_token"
+                      autoComplete="off"
+                      required
+                      aria-describedby="setup-hint"
+                    />
+                  </label>
+                )}
+                {error && (
+                  <p role="alert" className="alert error" style={{ marginBottom: 0 }}>
+                    {error}
+                  </p>
+                )}
+                <Button type="submit">
+                  {setup ? "Create local account" : "Sign in"}
+                </Button>
+              </form>
+              <p className="small muted" id="setup-hint" style={{ marginBottom: 0 }}>
+                {setup
+                  ? "Create a password of at least 12 characters. Read the one-time setup token from your private .env file."
+                  : "Credentials are checked strictly against this local server."}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -327,15 +438,20 @@ function App() {
       )}
       <aside className={"sidebar " + (menu ? "open" : "")}>
         <div className="brand">
-          <KitproMark size={34} />
-          <div>
+          <KitproMark size={30} />
+          <div className="brand-text">
             <b>KITPro Privacy</b>
-            <small>PERSONAL DATA CONTROL</small>
+            <small>The Privacy Ledger</small>
           </div>
         </div>
         <nav aria-label="Primary navigation">
           {nav.map(([label, icon]) => (
             <React.Fragment key={label}>
+              {NAV_GROUP_LABELS[label] && (
+                <div className="nav-group-label" aria-hidden="true">
+                  {NAV_GROUP_LABELS[label]}
+                </div>
+              )}
               <button
                 className={page === label ? "active" : ""}
                 aria-current={page === label ? "page" : undefined}
@@ -356,25 +472,32 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-footer">
-          <span className="status-dot" /> Local workspace
-          <br />
-          <small>Data stays on your server</small>
+          Local workspace
+          <small>Data stays on this server</small>
         </div>
       </aside>
       <main>
         <header className="topbar">
-          <button
-            className="icon mobile"
-            aria-label={menu ? "Close menu" : "Open menu"}
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
-          >
-            <Menu />
-          </button>
-          <span className="breadcrumb">
-            WORKSPACE <ChevronRight size={14} /> <strong>{page}</strong>
-          </span>
+          <div className="topbar-left">
+            <button
+              className="icon mobile"
+              aria-label={menu ? "Close menu" : "Open menu"}
+              aria-expanded={menu}
+              onClick={() => setMenu(!menu)}
+            >
+              <Menu />
+            </button>
+            <span className="topbar-context">{page}</span>
+          </div>
           <div className="top-actions">
+            <AutomationStatusChip
+              status={automationStatus}
+              unavailable={automationUnavailable}
+              onClick={() => {
+                setPage("Automation");
+                setMenu(false);
+              }}
+            />
             <NotificationBell
               tick={tick}
               onNavigate={setPage}
@@ -383,6 +506,7 @@ function App() {
             <button
               className="icon"
               aria-label="Toggle theme"
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             >
               {theme === "dark" ? <Sun /> : <Moon />}
@@ -390,6 +514,7 @@ function App() {
             <button
               className="icon"
               aria-label="Sign out"
+              title="Sign out"
               onClick={() =>
                 action(async () => {
                   await api("/auth/logout", "POST");
@@ -485,6 +610,8 @@ function App() {
               }
               onUpdateOnboarding={setOnboarding}
               onLaunchWorkflow={(id, pid = 0) => launchWorkflow(id, pid)}
+              automationStatus={automationStatus}
+              onResumeAutomation={handleResumeAutomation}
             />
           )}
           {page === "Privacy Discovery" && (
@@ -494,6 +621,9 @@ function App() {
               onNavigateRequests={() => setPage("Removal Requests")}
               onNavigateDirectory={() => setPage("Broker Directory")}
               onNavigateCampaigns={() => setPage("Campaigns")}
+              automationStatus={automationStatus}
+              onResumeAutomation={handleResumeAutomation}
+              onNavigateAutomation={() => setPage("Automation")}
             />
           )}
           {page === "Data Breaches" && (
@@ -567,6 +697,17 @@ function App() {
           )}
         </div>
       </main>
+      <MobileBottomNav
+        currentPage={page}
+        menuOpen={menu}
+        onNavigate={(next) => {
+          setPage(next as Page);
+          setMenu(false);
+          setError("");
+          setNotice("");
+        }}
+        onToggleMore={() => setMenu((v) => !v)}
+      />
       <OnboardingModal
         open={onboardingOpen}
         acknowledgedAt={onboarding?.acknowledged_at || ""}
@@ -620,8 +761,9 @@ function Brokers({
 }) {
   const [q, setQ] = useState(""),
     [place, setPlace] = useState(""),
+    [organizationType, setOrganizationType] = useState(""),
     [method, setMethod] = useState(""),
-    [verification, setVerification] = useState("verified"),
+    [verification, setVerification] = useState(""),
     [exposureFilter, setExposureFilter] = useState(""),
     [profileId, setProfileId] = useState(""),
     [hideExisting, setHideExisting] = useState(true),
@@ -636,6 +778,7 @@ function Brokers({
     [selected, setSelected] = useState<any>(null);
   const { data: profiles } = useData<any[]>("/profiles", tick);
   const { data: places } = useData<any[]>("/places", 0);
+  const { data: coverage } = useData<any>("/registry/official/coverage", tick);
   useEffect(() => {
     if (profiles?.length && !profileId) {
       setProfileId(String(profiles[0].id));
@@ -648,6 +791,8 @@ function Brokers({
     encodeURIComponent(place) +
     "&method=" +
     encodeURIComponent(method) +
+    "&organization_type=" +
+    encodeURIComponent(organizationType) +
     "&verification=" +
     encodeURIComponent(verification) +
     "&exposure=" +
@@ -669,6 +814,11 @@ function Brokers({
   };
   return (
     <>
+      <section className="panel steel">
+        <h2>Broker coverage</h2>
+        <p><strong>{coverage?.organizations ?? "…"}</strong> independently sourced organizations · <strong>{coverage?.tier_a ?? "…"}</strong> with corroborated privacy channels · <strong>{coverage?.tier_b ?? "…"}</strong> directory-only</p>
+        <p className="muted">{coverage?.email_contacts ?? "…"} role mailboxes · {coverage?.official_rights_urls ?? "…"} exact official rights links · {coverage?.automated_broker_lookups ?? 0} qualified automated broker lookups. Registration never proves your data is held.</p>
+      </section>
       <section className="panel steel campaign-builder">
         <div className="campaign-filters">
           <label>
@@ -705,6 +855,13 @@ function Brokers({
             </select>
           </label>
           <label>
+            Organization category
+            <select aria-label="Organization category" value={organizationType} onChange={(e) => setOrganizationType(e.target.value)}>
+              <option value="">All categories</option>
+              {Object.keys(coverage?.categories || {}).sort().map((category) => <option key={category} value={category}>{category.replaceAll("_", " ")} ({coverage.categories[category]})</option>)}
+            </select>
+          </label>
+          <label>
             Opt-out method
             <select
               aria-label="Opt-out method filter"
@@ -720,16 +877,16 @@ function Brokers({
           <label>
             Contact verification{" "}
             <HelpTip label="About contact verification">
-              Verified/registry-listed contacts come from the pinned upstream
-              directory. Unverified or generic addresses carry higher bounce or
-              misdelivery risk and are excluded from default selections.
+              KITPro official contacts are corroborated against a public registration.
+              Directory-only and local imports need review before use. Link availability
+              can change after verification.
             </HelpTip>
             <select
               aria-label="Contact verification filter"
               value={verification}
               onChange={(e) => setVerification(e.target.value)}
             >
-              <option value="verified">Verified / registry listed</option>
+              <option value="verified">Corroborated or reviewed</option>
               <option value="">All contacts</option>
               <option value="unverified">Unverified only</option>
             </select>
@@ -956,7 +1113,7 @@ function Brokers({
                           ? "Email"
                           : x.opt_out_method === "manual_form"
                             ? "Manual form"
-                            : "Blocked"}
+                            : "No qualified channel"}
                       </td>
                       <td>
                         <span>{x.source}</span>
@@ -1008,6 +1165,16 @@ function Brokers({
               <dl>
                 <dt>Source</dt>
                 <dd>{selected.source}</dd>
+                {selected.registry_info?.schema === "broker-registry.v1" && <>
+                  <dt>Legal organization</dt><dd>{selected.registry_info.legal_name}</dd>
+                  <dt>Category</dt><dd>{selected.registry_info.organization_type?.replaceAll("_", " ")}</dd>
+                  <dt>Verification tier</dt><dd>{selected.registry_info.verification_tier} · {selected.registry_info.privacy_channel_qualification?.replaceAll("_", " ")}</dd>
+                  <dt>Discovery</dt><dd>Guided manual investigation. No automated broker lookup is qualified.</dd>
+                  <dt>Registration period</dt><dd>{selected.registry_info.registration_period} California; current operating status unknown</dd>
+                  <dt>Last corroborated</dt><dd>{selected.registry_info.last_verified_date}</dd>
+                  <dt>Licensed source</dt><dd><a href={selected.registry_info.primary_source_url} target="_blank" rel="noreferrer">View attributed source ↗</a></dd>
+                  <dt>Official reference</dt><dd><a href={selected.registry_info.official_reference_url} target="_blank" rel="noreferrer">View California registration file ↗</a></dd>
+                </>}
                 <dt>Email</dt>
                 <dd>{selected.email || "No email listed"}</dd>
                 <dt>Rights page</dt>
@@ -1098,8 +1265,8 @@ function Brokers({
                 </div>
               ))}
               <p className="footnote">
-                Contact data comes from the pinned upstream bundle; verify it
-                before sending.
+                Confirm current contacts and review exactly what a request will disclose.
+                A directory entry is never evidence that this organization holds your information.
               </p>
             </>
           ) : (
@@ -1571,16 +1738,20 @@ function Requests({ tick, action }: { tick: number; action: any }) {
           <h2>{selected ? selected.ref : "Select a request"}</h2>
           {selected ? (
             <>
-              <div className="request-meta">
+              <div className="request-meta" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                 <Pill value={selected.status} />
                 <span>
                   {selected.method === "manual_form" ? "Form: " : "To: "}
                   {selected.recipient}
                   {selected.method === "email" && safety?.mailbox_email
-                    ? ` · From: ${safety.mailbox_email}`
+                    ? ` — From: ${safety.mailbox_email}`
                     : ""}
                 </span>
               </div>
+              <ProvenanceRail
+                stages={requestToProvenanceStages(selected.status)}
+                label={`Verification stage for ${selected.ref}`}
+              />
               {selected.contact_quality === "unverified" && (
                 <p role="status" className="warning">
                   <strong>Unverified contact:</strong>{" "}
@@ -2852,9 +3023,11 @@ function SettingsPage({
               ? `${data.counts.brokers} brokers · ${data.counts.profiles} profile(s) · ${data.counts.exposures} exposure(s) · ${data.counts.breaches} breach(es) · ${data.counts.accounts} account(s) · ${data.counts.due_reminders} reminder(s) due`
               : "Loading…"}
           </dd>
-          <dt>Upstream revision</dt>
+          <dt>KITPro registry version</dt>
+          <dd className="mono">{data?.kitpro_registry_version}</dd>
+          <dt>Bundled upstream utilities revision</dt>
           <dd className="mono">{data?.upstream_revision}</dd>
-          <dt>Bundled registry fingerprint</dt>
+          <dt>Bundled upstream utilities fingerprint</dt>
           <dd className="mono">{data?.registry_fingerprint}</dd>
           <dt>SMTP</dt>
           <dd>

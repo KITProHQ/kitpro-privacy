@@ -28,6 +28,7 @@ def test_gitignore_does_not_ignore_engine_data_bundle():
             "engine/fuck_data_brokers/data/brokers.json",
         ],
         cwd=root,
+        check=False,
         capture_output=True,
         text=True,
     )
@@ -35,6 +36,7 @@ def test_gitignore_does_not_ignore_engine_data_bundle():
     res_data = subprocess.run(
         ["git", "check-ignore", "data/privacy.sqlite3"],
         cwd=root,
+        check=False,
         capture_output=True,
         text=True,
     )
@@ -43,12 +45,34 @@ def test_gitignore_does_not_ignore_engine_data_bundle():
 
 def test_public_distribution_boundary_excludes_private_runbooks():
     selected = build_release.public_paths(build_release.tracked())
+    native = build_release.runtime_paths(build_release.tracked())
     assert "THIRD_PARTY_NOTICES.md" in selected
     assert "CODE_OF_CONDUCT.md" in selected
     assert ".github/ISSUE_TEMPLATE/config.yml" in selected
     assert "docs/deployment/beginner-guide.md" in selected
+    assert "docs/deployment/upgrade-alpha1-to-alpha2.md" in selected
+    assert "docs/release/RELEASE_NOTES_v0.1.0-alpha.2.md" in selected
     assert "engine/LICENSE" in selected
     assert "frontend/public/fonts/licenses/Archivo-OFL.txt" in selected
+    assert "frontend/public/fonts/licenses/NotoSerif-OFL.txt" in selected
+    assert "scripts/prepare_clean_privacy_db.py" in native
+    assert not any("private-release-handoff" in path for path in native)
+    assert not any("private-release-handoff" in path for path in selected)
+    for shot in (
+        "docs/screenshots/alpha2-dashboard.png",
+        "docs/screenshots/alpha2-discovery.png",
+        "docs/screenshots/alpha2-brokers.png",
+        "docs/screenshots/alpha2-breaches.png",
+        "docs/screenshots/alpha2-dark-mode.png",
+        "docs/screenshots/alpha2-mobile.png",
+    ):
+        assert shot in selected
+    root = Path(__file__).resolve().parents[2]
+    noto_serif_lic = (
+        root / "frontend/public/fonts/licenses/NotoSerif-OFL.txt"
+    ).read_text(encoding="utf-8")
+    assert "SIL OPEN FONT LICENSE Version 1.1" in noto_serif_lic
+    assert "Copyright 2022 The Noto Project Authors" in noto_serif_lic
     assert not any(path.endswith("upgrade-runbook.md") for path in selected)
     assert not any("login-alpha1-deployed" in path for path in selected)
     assert not any("prepare_public_repo.py" in path for path in selected)
@@ -91,9 +115,17 @@ def test_release_sboms_cover_resolved_dependencies_and_bundled_assets():
     assert npm_names == bom_npm
     backend_files = {p["name"] for p in backend["components"] if p["type"] == "file"}
     frontend_files = {p["name"] for p in frontend["components"] if p["type"] == "file"}
-    assert "engine/fuck_data_brokers/data/brokers.json" in backend_files
+    assert "engine/fuck_data_brokers/data/brokers.json" not in backend_files
+    assert "registry/kitpro-broker-registry-v1.json" in backend_files
     assert "frontend/public/fonts/Archivo-variable.ttf" in frontend_files
     assert any(path.startswith("frontend/dist/assets/") for path in frontend_files)
+    by_name = {p["name"]: p for p in frontend["components"] if p["type"] == "file"}
+    assert by_name["frontend/public/fonts/NotoSerif-Regular.ttf"]["licenses"] == [
+        {"license": {"name": "OFL-1.1"}}
+    ]
+    assert by_name["frontend/public/fonts/NotoSans-Regular.ttf"]["licenses"] == [
+        {"license": {"name": "Apache-2.0"}}
+    ]
 
 
 def test_native_install_relocates_venv_shebangs_and_supports_rollback(tmp_path):

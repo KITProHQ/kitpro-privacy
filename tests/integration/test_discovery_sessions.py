@@ -349,7 +349,7 @@ def test_v12_to_v13_migration_preserves_data(tmp_path, monkeypatch):
     with db.connect() as conn:
         assert (
             conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-            == 16
+            == 17
         )
         assert conn.execute("SELECT name FROM profiles").fetchone()["name"] == "Ada v12"
         assert (

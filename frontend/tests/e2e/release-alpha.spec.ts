@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const setupToken = process.env.PLAYWRIGHT_SETUP_TOKEN ||
   readFileSync("../.env", "utf8").match(/^KITPRO_SETUP_TOKEN=(.+)$/m)?.[1];
 
-test("public alpha first run, empty directory, local import, and first-person draft", async ({ page }) => {
+test("alpha.2 candidate first run, populated directory, local import, and first-person draft", async ({ page }) => {
   if (!setupToken) throw new Error("Synthetic setup token required");
   const health = await page.request.get("/api/v1/health");
   expect(health.ok()).toBeTruthy();
@@ -14,8 +14,10 @@ test("public alpha first run, empty directory, local import, and first-person dr
   expect(setup.ok()).toBeTruthy();
   const csrf = (await setup.json()).csrf;
   const headers = { "X-CSRF-Token": csrf };
-  const empty = await page.request.get("/api/v1/brokers");
-  expect(await empty.json()).toEqual([]);
+  const initial = await page.request.get("/api/v1/brokers");
+  expect(initial.ok()).toBeTruthy();
+  const initialBrokers = await initial.json() as {id:string}[];
+  expect(initialBrokers.length).toBe(316);
   const profile = await page.request.post("/api/v1/profiles", { headers, data: {
     name: "Example Person", email: "person@example.com", place: "california",
   }});
@@ -51,5 +53,8 @@ test("public alpha first run, empty directory, local import, and first-person dr
   await page.getByText("Before you begin: Responsible use").waitFor({state:"hidden"});
   await page.getByRole("navigation", {name:"Primary navigation"})
     .getByRole("button", {name:"Broker Directory"}).click();
+  await expect(page.getByText("316", {exact: true}).first()).toBeVisible();
+  await page.getByRole("checkbox", {name:"Hide brokers with existing request"}).uncheck();
   await expect(page.getByText("Example Directory One").first()).toBeVisible();
+  await expect(page.getByRole("button", {name:"Enable automatic checks"})).toBeDisabled();
 });

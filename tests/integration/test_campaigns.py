@@ -27,6 +27,7 @@ def client(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(db, "DATA_DIR", tmp_path)
     monkeypatch.setattr(db, "DB_FILE", tmp_path / "privacy.sqlite3")
+    monkeypatch.setenv("KITPRO_DISABLE_BUNDLED_REGISTRY", "1")
     migrate_and_seed()
     seed_synthetic_brokers()
     return LocalClient()
@@ -239,7 +240,7 @@ def test_phase3_v6_to_v7_upgrade_preserves_encrypted_data(tmp_path, monkeypatch)
     with sqlite3.connect(db.DB_FILE) as conn:
         assert (
             conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-            == 16
+            == 17
         )
     assert (
         c.get("/api/v1/profiles", headers=headers).json()[0]["name"] == person["name"]

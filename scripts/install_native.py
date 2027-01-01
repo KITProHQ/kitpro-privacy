@@ -28,14 +28,13 @@ def relocate_venv(stage_dir: Path, final_dir: Path) -> int:
             continue
         raw = entry.read_bytes()
         updated = raw
-        if raw.startswith(b"#!") and stage_venv.encode("utf-8") in raw.splitlines()[0]:
-            first, sep, rest = raw.partition(b"\n")
-            updated = (
-                first.replace(stage_venv.encode("utf-8"), final_venv.encode("utf-8"))
-                + sep
-                + rest
-            )
-        elif entry.name.startswith("activate") and stage_venv.encode("utf-8") in raw:
+        if (
+            stage_venv.encode("utf-8") in raw
+            and b"\0" not in raw
+            and (raw.startswith(b"#!") or entry.name.startswith("activate"))
+        ):
+            # Long virtualenv paths use a shell launcher with the exec path
+            # after the shebang; all text occurrences must be relocated.
             updated = raw.replace(
                 stage_venv.encode("utf-8"), final_venv.encode("utf-8")
             )

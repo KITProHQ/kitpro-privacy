@@ -1,0 +1,7 @@
+# Registry update candidate architecture
+
+The installer bundles the qualified JSON snapshot. `backend.registry_delivery` checks an operator-configured HTTPS manifest at startup and on a configured cadence when enabled. It sends no profile data. The manifest carries a monotonic sequence, version, issue/expiry times, registry URL, byte length, and SHA-256. An Ed25519 threshold from an external trust-root file authenticates the canonical JSON manifest. The payload is bounded, hash checked, schema validated, and applied through the existing preview/snapshot transaction. Redirects are refused, DNS/IP is validated and pinned, and the registry JSON cannot execute code.
+
+The signed update path is **disabled in the alpha.2 candidate** because no production trust root, signing-key custody, or official static endpoint has been approved. Synthetic keys qualify the mechanism only. The bundle remains useful offline. Manual local imports are separate from official signed updates. Rollback restores the last import snapshot locally while retaining the signed sequence floor to reject replay. Root rotation requires signatures from both the old and proposed key thresholds, and must be performed through an authorized out-of-band distribution process.
+
+This is a bespoke candidate protocol, not a TUF implementation or an independently reviewed signing system. Production enablement requires a review of key custody, root distribution, endpoint ownership, expiration policy, and recovery procedures. The application must never silently fall back to unsigned data.

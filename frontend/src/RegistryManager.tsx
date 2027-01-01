@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "./api";
 
 type Preview = {
@@ -19,6 +19,18 @@ type History = {
   created_at: string;
 };
 
+type OfficialStatus = {
+  current_version: string;
+  available_version: string;
+  last_checked_at: string;
+  last_success_at: string;
+  last_error: string;
+  update_enabled: number;
+  cadence_hours: number;
+  configured: boolean;
+  last_import_id: number | null;
+};
+
 export default function RegistryManager({
   onChanged,
 }: {
@@ -30,6 +42,15 @@ export default function RegistryManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [official, setOfficial] = useState<OfficialStatus | null>(null);
+  const [cadence, setCadence] = useState(24);
+
+  useEffect(() => {
+    api<OfficialStatus>("/registry/official/status").then((value) => {
+      setOfficial(value);
+      setCadence(value.cadence_hours);
+    }).catch(() => undefined);
+  }, []);
 
   async function run(task: () => Promise<void>) {
     setError("");
@@ -38,6 +59,7 @@ export default function RegistryManager({
     try {
       await task();
       setHistory(await api<History[]>("/registry/imports"));
+      setOfficial(await api<OfficialStatus>("/registry/official/status"));
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Registry action failed",
@@ -64,8 +86,8 @@ export default function RegistryManager({
         <div>
           <h2>Registry management</h2>
           <p className="muted">
-            Preview a reviewed local JSON snapshot. This alpha preloads no broker contacts. Applying
-            preserves request history; the latest import can be rolled back.
+            The bundled KITPro registry starts with independently corroborated organizations.
+            Local JSON imports remain reviewable and preserve request history.
           </p>
         </div>
         <div className="actions wrap">
@@ -88,6 +110,44 @@ export default function RegistryManager({
           </button>
         </div>
       </div>
+      {official && (
+        <div className="registry-preview">
+          <h3>Official registry updates</h3>
+          <p>Installed version: <strong>{official.current_version || "unknown"}</strong> · Last successful update: {official.last_success_at ? new Date(official.last_success_at).toLocaleString() : "bundled version"}</p>
+          <p className="muted">Signed updates are data only. Checks send no profile information. {official.configured ? "A trusted update source is configured." : "Automatic updates await an approved signing trust root and official endpoint; the bundled registry works offline."}</p>
+          {official.last_error && <p role="status" className="warning">Last update check: {official.last_error}</p>}
+          <div className="actions wrap" style={{ alignItems: "center" }}>
+            <label style={{ flexDirection: "row", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+              Check every
+              <input
+                aria-label="Registry update cadence hours"
+                type="number"
+                min="6"
+                max="720"
+                style={{ width: 72, minHeight: 34 }}
+                value={cadence}
+                onChange={(event) => setCadence(Number(event.target.value))}
+              />
+              hours
+            </label>
+            <button className="button secondary" disabled={busy || !official.configured} onClick={() => run(async () => {
+              await api("/registry/official/settings", "POST", { enabled: !official.update_enabled, cadence_hours: cadence });
+              setNotice(official.update_enabled ? "Automatic checks paused." : "Automatic checks enabled.");
+            })}>{official.update_enabled ? "Pause automatic checks" : "Enable automatic checks"}</button>
+            <button className="button secondary" disabled={busy || !official.configured} onClick={() => run(async () => {
+              const result = await api<{ status: string; changed?: number }>("/registry/official/check", "POST");
+              setNotice(`Update check: ${result.status}${result.changed === undefined ? "" : ` · ${result.changed} records changed`}`);
+              onChanged();
+            })}>Check now</button>
+            <button className="button secondary" disabled={busy || !official.last_import_id} onClick={() => run(async () => {
+              if (!confirm("Roll back the latest trusted registry update? Local and historical records remain.")) return;
+              await api("/registry/official/rollback", "POST");
+              setNotice("Latest trusted registry update rolled back; replay protection remains active.");
+              onChanged();
+            })}>Roll back update</button>
+          </div>
+        </div>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}

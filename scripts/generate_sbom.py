@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / "docs" / "release"
-VERSION = "0.1.0-alpha.1"
+VERSION = "0.1.0-alpha.2"
 
 
 def sha(path: Path) -> str:
@@ -100,6 +100,9 @@ def backend_sbom(filename: str = "python-amd64-resolved.json") -> dict:
                 "licenses": [{"license": {"name": pkg["license"]}}],
             }
         )
+    components.append(
+        file_component(ROOT / "registry/kitpro-broker-registry-v1.json", "CC-BY-4.0")
+    )
     result = document("kitpro-privacy-backend", components)
     result["metadata"]["properties"] = [
         {"name": "kitpro:python-target", "value": filename}
@@ -159,7 +162,7 @@ def frontend_sbom() -> dict:
         if not path.is_file():
             continue
         name = path.name.lower()
-        license_name = "Apache-2.0" if "noto" in name else "OFL-1.1"
+        license_name = "Apache-2.0" if "notosans" in name else "OFL-1.1"
         components.append(file_component(path, license_name))
     dist = ROOT / "frontend" / "dist"
     if not dist.is_dir():

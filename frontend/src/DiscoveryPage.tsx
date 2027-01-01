@@ -10,6 +10,7 @@ import {
   EXPOSURE_STATUS_INFO,
   exposureStatusInfo,
 } from "./status";
+import { AutomationStatusSnapshot } from "./LedgerPrimitives";
 
 export default function DiscoveryPage({
   tick,
@@ -17,12 +18,18 @@ export default function DiscoveryPage({
   onNavigateRequests,
   onNavigateDirectory,
   onNavigateCampaigns,
+  automationStatus,
+  onResumeAutomation,
+  onNavigateAutomation,
 }: {
   tick: number;
   action: (fn: () => Promise<any>, message?: string) => Promise<void>;
   onNavigateRequests: () => void;
   onNavigateDirectory: () => void;
   onNavigateCampaigns?: () => void;
+  automationStatus?: AutomationStatusSnapshot | null;
+  onResumeAutomation?: () => Promise<void>;
+  onNavigateAutomation?: () => void;
 }) {
   const [profiles, setProfiles] = useState<any[] | null>(null);
   const [profileId, setProfileId] = useState("");
@@ -225,6 +232,9 @@ export default function DiscoveryPage({
           profileId={profileId}
           tick={tick}
           action={action}
+          automationStatus={automationStatus}
+          onResumeAutomation={onResumeAutomation}
+          onNavigateAutomation={onNavigateAutomation}
         />
       )}
 

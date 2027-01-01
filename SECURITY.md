@@ -1,6 +1,6 @@
 # Security policy
 
-The current public alpha release is `v0.1.0-alpha.1`.
+The current public alpha release is `v0.1.0-alpha.2`.
 
 ## Private Vulnerability Reporting
 

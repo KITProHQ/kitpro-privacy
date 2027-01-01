@@ -36,13 +36,14 @@ from . import (
     mail_import,
     mailbox,
     privacy_intelligence,
+    registry_delivery,
     registry_updates,
     reminders,
     scheduler,
     workflows,
 )
 
-APP_VERSION = "0.1.0-alpha.1"
+APP_VERSION = "0.1.0-alpha.2"
 COOKIE = "kitpro_session"
 RATE: dict[str, list[float]] = {}
 
@@ -70,29 +71,35 @@ def audit(conn, action, request_id=None, detail=""):
 
 def migrate_and_seed():
     db.migrate()
+    if os.getenv("KITPRO_DISABLE_BUNDLED_REGISTRY", "") == "1":
+        return
     with db.transaction() as conn:
-        existing = conn.execute("SELECT COUNT(*) FROM brokers").fetchone()[0]
-        if not existing:
-            candidate = registry_updates.bundled_candidate()
-            for broker in candidate.brokers:
-                conn.execute(
-                    "INSERT INTO brokers(id,name,email,website,rights_url,source,coverage,updated_at,source_revision,source_url,request_subject,delete_url,export_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (
-                        broker.id,
-                        broker.name,
-                        broker.email,
-                        broker.website,
-                        broker.rights_url,
-                        broker.source or candidate.source_name,
-                        json.dumps(broker.coverage),
-                        now(),
-                        candidate.revision,
-                        candidate.source_url,
-                        broker.request_subject,
-                        broker.delete_url,
-                        broker.export_url,
-                    ),
-                )
+        candidate = registry_updates.bundled_candidate()
+        for broker in candidate.brokers:
+            conn.execute(
+                "INSERT OR IGNORE INTO brokers(id,name,email,website,rights_url,source,coverage,updated_at,source_revision,source_url,request_subject,delete_url,export_url,registry_metadata_json,official_registry) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    broker.id,
+                    broker.name,
+                    broker.email,
+                    broker.website,
+                    broker.rights_url,
+                    broker.source or candidate.source_name,
+                    json.dumps(broker.coverage),
+                    now(),
+                    candidate.revision,
+                    candidate.source_url,
+                    broker.request_subject,
+                    broker.delete_url,
+                    broker.export_url,
+                    json.dumps(broker.metadata, sort_keys=True),
+                    1,
+                ),
+            )
+        conn.execute(
+            "UPDATE registry_update_state SET current_version=? WHERE id=1 AND current_version=''",
+            (candidate.revision,),
+        )
 
 
 @asynccontextmanager
@@ -101,8 +108,10 @@ async def lifespan(_app: FastAPI):
     scheduler.register_imap_sync_callback(_run_imap_sync_core)
     scheduler.recover_interrupted_jobs()
     task = None
+    registry_task = None
     if os.getenv("KITPRO_DISABLE_SCHEDULER", "") != "1":
         task = asyncio.create_task(scheduler.scheduler_loop())
+        registry_task = asyncio.create_task(registry_delivery.update_loop())
     try:
         yield
     finally:
@@ -110,6 +119,12 @@ async def lifespan(_app: FastAPI):
             task.cancel()
             try:
                 await task
+            except asyncio.CancelledError:
+                pass
+        if registry_task is not None:
+            registry_task.cancel()
+            try:
+                await registry_task
             except asyncio.CancelledError:
                 pass
 
@@ -457,8 +472,16 @@ def broker_contact_meta(item: dict) -> dict:
     """Derive provenance tier, opt-out method, and unverified-contact warnings."""
     email = (item.get("email") or "").strip()
     source = (item.get("source") or "").strip().lower()
+    registry_info = json.loads(item.get("registry_metadata_json") or "{}")
+    official = (
+        bool(item.get("official_registry"))
+        and registry_info.get("schema") == "broker-registry.v1"
+    )
     form_url = (
-        item.get("rights_url") or item.get("delete_url") or item.get("website") or ""
+        item.get("rights_url")
+        or item.get("delete_url")
+        or ("" if official else item.get("website"))
+        or ""
     )
     if item["id"].startswith("app-"):
         opt_out_method = "platform_blocked"
@@ -471,6 +494,8 @@ def broker_contact_meta(item: dict) -> dict:
 
     if item["id"].startswith("app-"):
         provenance_tier = "platform"
+    elif official:
+        provenance_tier = "kitpro_registry"
     elif source in STATE_REGISTRY_SOURCES:
         provenance_tier = "state_registry"
     elif source == "reported, with evidence":
@@ -486,6 +511,9 @@ def broker_contact_meta(item: dict) -> dict:
             if opt_out_method == "platform_blocked"
             else "No usable contact method listed"
         )
+    elif official:
+        contact_quality = "official_corrob"
+        contact_warning = "Verify that the published channel is still current before disclosing information"
     elif provenance_tier == "community_reported" or is_generic:
         contact_quality = "unverified"
         if is_generic:
@@ -507,6 +535,7 @@ def broker_contact_meta(item: dict) -> dict:
         "is_generic_email": is_generic,
         "default_selectable": opt_out_method in ("email", "manual_form")
         and contact_quality != "unverified",
+        "registry_info": registry_info,
     }
 
 
@@ -519,6 +548,7 @@ def brokers(
     verification: str = "",
     exposure: str = "",
     discovery_cap: str = "",
+    organization_type: str = "",
     profile_id: int | None = None,
     session=Depends(current),
 ):
@@ -527,8 +557,8 @@ def brokers(
     with db.transaction() as conn:
         listed = db.rows(
             conn,
-            "SELECT b.*, (SELECT COUNT(*) FROM requests r WHERE r.broker_id=b.id) request_count FROM brokers b WHERE active=1 AND name LIKE ? AND source LIKE ? ORDER BY name LIMIT 2000",
-            ("%" + q[:100] + "%", "%" + source[:100] + "%"),
+            "SELECT b.*, (SELECT COUNT(*) FROM requests r WHERE r.broker_id=b.id) request_count FROM brokers b WHERE active=1 AND (name LIKE ? OR website LIKE ?) AND source LIKE ? ORDER BY name LIMIT 2000",
+            ("%" + q[:100] + "%", "%" + q[:100] + "%", "%" + source[:100] + "%"),
         )
         profile_place = None
         existing_map: dict[str, dict] = {}
@@ -560,6 +590,11 @@ def brokers(
             continue
         meta = broker_contact_meta(item)
         disc = discovery.classify_broker_discovery(item)
+        if (
+            organization_type
+            and meta["registry_info"].get("organization_type") != organization_type
+        ):
+            continue
         if method and meta["opt_out_method"] != method:
             continue
         if verification == "verified" and meta["contact_quality"] == "unverified":
@@ -615,6 +650,7 @@ def broker(broker_id: str, session=Depends(current)):
         row = dict(item)
         return {
             **row,
+            **broker_contact_meta(row),
             **discovery.classify_broker_discovery(row),
             "requests": db.rows(
                 conn,
@@ -627,6 +663,71 @@ def broker(broker_id: str, session=Depends(current)):
 @app.get("/api/v1/registry/imports")
 def registry_imports(session=Depends(current)):
     return registry_updates.history()
+
+
+@app.get("/api/v1/registry/official/status")
+def official_registry_status(session=Depends(current)):
+    return registry_delivery.status()
+
+
+@app.get("/api/v1/registry/official/coverage")
+def official_registry_coverage(session=Depends(current)):
+    with db.transaction() as conn:
+        records = db.rows(
+            conn,
+            "SELECT email,rights_url,registry_metadata_json FROM brokers WHERE official_registry=1 AND active=1",
+        )
+    categories: dict[str, int] = {}
+    tier_a = 0
+    email_count = 0
+    portal_count = 0
+    for record in records:
+        info = json.loads(record["registry_metadata_json"] or "{}")
+        category = info.get("organization_type", "unknown")
+        categories[category] = categories.get(category, 0) + 1
+        tier_a += info.get("verification_tier") == "A"
+        email_count += bool(record["email"])
+        portal_count += bool(record["rights_url"])
+    return {
+        "organizations": len(records),
+        "tier_a": tier_a,
+        "tier_b": len(records) - tier_a,
+        "email_contacts": email_count,
+        "official_rights_urls": portal_count,
+        "automated_broker_lookups": 0,
+        "categories": categories,
+    }
+
+
+class OfficialRegistrySettings(BaseModel):
+    enabled: bool
+    cadence_hours: int = Field(ge=6, le=720)
+
+
+@app.post("/api/v1/registry/official/settings")
+def official_registry_settings(
+    data: OfficialRegistrySettings, session=Depends(current)
+):
+    try:
+        return registry_delivery.configure(data.enabled, data.cadence_hours)
+    except ValueError as exc:
+        fail(422, str(exc))
+
+
+@app.post("/api/v1/registry/official/check")
+def official_registry_check(session=Depends(current)):
+    try:
+        return registry_delivery.check_and_apply(force=True)
+    except ValueError as exc:
+        fail(422, str(exc))
+
+
+@app.post("/api/v1/registry/official/rollback")
+def official_registry_rollback(session=Depends(current)):
+    try:
+        return registry_delivery.rollback_latest()
+    except ValueError as exc:
+        fail(409, str(exc))
 
 
 @app.post("/api/v1/registry/preview")
@@ -652,7 +753,12 @@ class ApplyRegistry(BaseModel):
 @app.post("/api/v1/registry/imports/{import_id}/apply")
 def apply_registry(import_id: int, data: ApplyRegistry, session=Depends(current)):
     try:
-        result = registry_updates.apply(import_id, data.digest, data.accept_duplicates)
+        bundled = registry_updates.is_bundled_import(import_id, data.digest)
+        if bundled and registry_delivery.status()["sequence"]:
+            raise ValueError("Bundled registry cannot replace a newer signed registry")
+        result = registry_updates.apply(
+            import_id, data.digest, data.accept_duplicates, official=bundled
+        )
     except ValueError as exc:
         fail(409, str(exc))
     with db.transaction() as conn:
@@ -682,13 +788,18 @@ def rollback_registry(import_id: int, session=Depends(current)):
 @app.post("/api/v1/registry/refresh")
 def refresh_brokers(session=Depends(current)):
     # Compatibility route for the pinned, trusted bundle. UI uses preview/apply.
+    if registry_delivery.status()["sequence"]:
+        fail(409, "Bundled registry cannot replace a newer signed registry")
     staged = registry_updates.preview(registry_updates.bundled_candidate())
-    result = registry_updates.apply(staged["import_id"], staged["digest"], True)
+    result = registry_updates.apply(
+        staged["import_id"], staged["digest"], True, official=True
+    )
     with db.transaction() as conn:
         audit(conn, "registry_refreshed", detail=f"{result['changed']} bundled records")
     return {
         "count": result["changed"],
         "upstream_revision": engine.UPSTREAM_REVISION,
+        "kitpro_registry_version": registry_updates.bundled_candidate().revision,
         "import_id": staged["import_id"],
     }
 
@@ -3742,6 +3853,7 @@ def settings(session=Depends(current)):
         "version": APP_VERSION,
         "schema_version": schema_ver,
         "upstream_revision": engine.UPSTREAM_REVISION,
+        "kitpro_registry_version": registry_delivery.status()["current_version"],
         "smtp_configured": safety["smtp_configured"],
         "imap_configured": safety["imap_configured"],
         "mail_safety": safety,

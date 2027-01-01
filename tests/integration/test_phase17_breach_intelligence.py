@@ -474,7 +474,7 @@ def test_enrichment_rate_limit_zero_pii_notifications_and_security(
     bak = tmp_path / "phase17.kppbackup"
     backup_mod.backup(str(bak))
     v = backup_mod.verify(str(bak))
-    assert v["ok"] is True and v["schema_version"] == 16
+    assert v["ok"] is True and v["schema_version"] == 17
 
     # Key rotation covers v15 encrypted tables
     import base64

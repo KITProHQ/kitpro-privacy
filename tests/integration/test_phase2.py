@@ -28,6 +28,7 @@ def client(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(db, "DATA_DIR", tmp_path)
     monkeypatch.setattr(db, "DB_FILE", tmp_path / "privacy.sqlite3")
+    monkeypatch.setenv("KITPRO_DISABLE_BUNDLED_REGISTRY", "1")
     migrate_and_seed()
     seed_synthetic_brokers()
     return LocalClient()
@@ -428,7 +429,7 @@ def test_legacy_plaintext_migration_is_transactional(tmp_path, monkeypatch):
         assert name.startswith(b"KITPROE1") and email.startswith(b"KITPROE1")
         assert (
             conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-            == 16
+            == 17
         )
     with db.transaction() as conn:
         assert (

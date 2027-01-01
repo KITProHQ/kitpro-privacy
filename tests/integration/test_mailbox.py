@@ -458,7 +458,7 @@ def test_v9_to_v10_migration_preserves_data(tmp_path, monkeypatch):
     with db.transaction() as conn:
         assert (
             conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-            == 16
+            == 17
         )
         rows = db.rows(conn, "SELECT name,email FROM profiles")
         assert len(rows) == 1 and rows[0]["name"] == "Ada V9"

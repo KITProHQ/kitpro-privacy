@@ -1,0 +1,44 @@
+name: Broker registry correction
+description: Suggest a sourced correction without sharing your personal information.
+title: "Registry: "
+labels: [registry]
+body:
+  - type: markdown
+    attributes:
+      value: "Provide organization-level public facts only. Do not include your name, address, exposure, broker reply, credentials, or identity documents."
+  - type: input
+    id: organization
+    attributes:
+      label: Organization and official domain
+      placeholder: "Example Organization — example.com"
+    validations:
+      required: true
+  - type: dropdown
+    id: correction
+    attributes:
+      label: Correction type
+      options:
+        - Missing organization
+        - Identity or ownership
+        - Broken privacy link
+        - Privacy channel or removal method
+        - Duplicate or acquisition
+        - Category or jurisdiction
+        - Source provenance
+        - Automated lookup evidence
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Official source and observation date
+      description: Link the organization's own page or an official registration and state when you checked it.
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Proposed correction
+      description: Explain the exact field and new value. A website's existence alone does not qualify automated discovery.
+    validations:
+      required: true

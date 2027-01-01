@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api } from "./api";
+import { StateTag, StatusNotice } from "./LedgerPrimitives";
 
 const SCHEDULE_LABELS: Record<string, string> = {
   breach_monitor: "Breach Metadata Monitor",
@@ -140,10 +141,10 @@ export default function AutomationPage({
           </div>
         </div>
         {status?.paused && (
-          <div className="banner-warning" role="status">
-            <strong>Emergency Pause Active:</strong> All queued and scheduled
-            background operations are paused until you click Resume Automation.
-          </div>
+          <StatusNotice tone="warning" title="Emergency Pause Active">
+            All queued and scheduled background operations are paused until you
+            click Resume Automation. Outbound removal emails are never automated.
+          </StatusNotice>
         )}
       </section>
 
@@ -292,15 +293,21 @@ export default function AutomationPage({
                     <td>{s.profile_name || "Global"}</td>
                     <td>{s.cadence_hours}h</td>
                     <td>
-                      <span
-                        className={`pill ${s.enabled ? "active" : "paused"}`}
+                      <StateTag
+                        tone={
+                          s.enabled
+                            ? "success"
+                            : s.last_status === "reauth_required"
+                              ? "danger"
+                              : "warning"
+                        }
                       >
                         {s.enabled
                           ? "Enabled"
                           : s.last_status === "reauth_required"
                             ? "Re-auth required"
                             : "Paused"}
-                      </span>
+                      </StateTag>
                     </td>
                     <td className="mono">
                       {String(s.next_run_at || "").slice(0, 16).replace("T", " ")}

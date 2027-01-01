@@ -27,7 +27,7 @@ def test_backup_verify_and_repeated_restore_snapshots(client, tmp_path):  # noqa
     backup_mod.backup(str(bak1))
     info = backup_mod.verify(str(bak1))
     assert info["ok"] is True
-    assert info["schema_version"] == 16
+    assert info["schema_version"] == 17
     assert info["decrypted_bytes"] > 0
 
     # Mutate live DB after backup
@@ -87,7 +87,7 @@ def test_settings_backup_download_and_diagnostics(client, tmp_path):  # noqa: F8
     s = client.get("/api/v1/settings", headers=headers)
     assert s.status_code == 200
     body = s.json()
-    assert body["schema_version"] == 16
+    assert body["schema_version"] == 17
     assert body["counts"]["brokers"] == 242  # Synthetic test contacts.
     assert body["counts"]["profiles"] == 1
 
@@ -98,7 +98,7 @@ def test_settings_backup_download_and_diagnostics(client, tmp_path):  # noqa: F8
     out = tmp_path / "downloaded.kppbackup"
     out.write_bytes(dl.content)
     verified = backup_mod.verify(str(out))
-    assert verified["ok"] is True and verified["schema_version"] == 16
+    assert verified["ok"] is True and verified["schema_version"] == 17
 
 
 def test_auth_csrf_rate_limit_and_session_security(client):  # noqa: F811

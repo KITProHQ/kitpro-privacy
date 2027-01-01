@@ -122,6 +122,17 @@ def classify_broker_discovery(broker: dict) -> dict:
             "discovery_note": "Platform accounts require manual in-account review; discovery is unsupported.",
         }
 
+    if broker.get("official_registry"):
+        # A corroborated registration or privacy portal is not a qualified
+        # machine-query endpoint. Official records need explicit adapter review.
+        metadata = json.loads(broker.get("registry_metadata_json") or "{}")
+        if not metadata.get("automated_broker_lookup"):
+            return {
+                "discovery_capability": "manual_investigation",
+                "lookup_url": str(broker.get("website") or ""),
+                "discovery_note": "Official organization entry; no automated broker lookup is qualified. Investigate manually before disclosing information.",
+            }
+
     website = str(broker.get("website") or "")
     rights_url = str(broker.get("rights_url") or "")
     delete_url = str(broker.get("delete_url") or "")

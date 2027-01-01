@@ -69,7 +69,7 @@ def test_cli_init_env_backup_verify_restore_and_rotate_key(client, tmp_path):  #
         text=True,
         check=True,
     )
-    assert "Verified backup: schema=16" in v_res.stdout
+    assert "Verified backup: schema=17" in v_res.stdout
 
     r_res = subprocess.run(
         [sys.executable, "-m", "scripts.backup", "restore", str(bak), "--replace"],

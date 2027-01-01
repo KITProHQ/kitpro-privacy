@@ -2,7 +2,7 @@
 
 ## Purpose and attribution
 
-KITPro Privacy is a local-first workspace for organizing, drafting, and tracking data-broker opt-out requests. The public alpha starts with zero broker contacts and uses first-person, non-statutory request wording. Attributed MIT-licensed code from [`f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) remains in `engine/`; its broker dataset is excluded from public packages. See `THIRD_PARTY_NOTICES.md`.
+KITPro Privacy is a local-first workspace for organizing, drafting, and tracking data-broker opt-out requests. Published alpha.1 starts with zero broker contacts; the unpublished alpha.2 candidate includes 300 independently sourced directory organizations. Both use first-person, non-statutory request wording. A directory entry is not evidence that an organization holds your data, and a corroborated contact may change. Attributed MIT-licensed code from [`f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) remains in `engine/`; its broker dataset is excluded from public packages. See `THIRD_PARTY_NOTICES.md`.
 
 ## Discovery-first privacy & data minimization
 

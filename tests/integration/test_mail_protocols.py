@@ -32,6 +32,7 @@ def env_client(tmp_path, monkeypatch):
     data_dir = tmp_path / "data"
     monkeypatch.setattr(db, "DATA_DIR", data_dir)
     monkeypatch.setattr(db, "DB_FILE", data_dir / "privacy.sqlite3")
+    monkeypatch.setenv("KITPRO_DISABLE_BUNDLED_REGISTRY", "1")
     migrate_and_seed()
     seed_synthetic_brokers()
     return LocalClient(), tmp_path

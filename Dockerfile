@@ -13,6 +13,7 @@ COPY backend/requirements.txt backend/requirements.lock ./backend/
 RUN pip install --no-cache-dir -r backend/requirements.lock
 COPY backend/ ./backend/
 COPY engine/ ./engine/
+COPY registry/ ./registry/
 COPY scripts/ ./scripts/
 COPY --from=frontend /build/dist ./frontend/dist
 USER kitpro

@@ -111,7 +111,7 @@ describe("DashboardPage interactive coverage", () => {
       />,
     );
 
-    expect(await screen.findByText("Confirmed Exposures")).toBeTruthy();
+    expect(await screen.findByText(/Confirmed exposures/i)).toBeTruthy();
     expect(screen.getByText("Unresolved breach: Example")).toBeTruthy();
     expect(screen.getByText("2 of 6 steps completed")).toBeTruthy();
 

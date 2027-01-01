@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -25,6 +26,12 @@ FIELDS = (
     "export_url",
     "active",
     "import_id",
+    "registry_metadata_json",
+    "official_registry",
+)
+
+REGISTRY_PATH = (
+    Path(__file__).resolve().parents[1] / "registry/kitpro-broker-registry-v1.json"
 )
 
 
@@ -65,6 +72,7 @@ class CandidateBroker(BaseModel):
     request_subject: str = Field(default="", max_length=150)
     delete_url: str = Field(default="", max_length=300)
     export_url: str = Field(default="", max_length=300)
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("name", "email", "source", "request_subject")
     @classmethod
@@ -91,6 +99,21 @@ class CandidateBroker(BaseModel):
         if any(place not in engine.laws.PLACES for place in value):
             raise ValueError("Unknown jurisdiction in coverage")
         return sorted(set(value))
+
+    @field_validator("metadata")
+    @classmethod
+    def safe_metadata(cls, value):
+        if len(json.dumps(value, ensure_ascii=False)) > 8192:
+            raise ValueError("Broker metadata exceeds size limit")
+        for key in ("primary_source_url", "official_reference_url"):
+            if key in value and value[key]:
+                if (
+                    not isinstance(value[key], str)
+                    or urlsplit(value[key]).scheme != "https"
+                ):
+                    raise ValueError("Source references must be HTTPS URLs")
+                clean_url(value[key])
+        return value
 
 
 class RegistryCandidate(BaseModel):
@@ -125,26 +148,20 @@ def bundled_url(value: str) -> str:
 
 
 def bundled_candidate():
-    return RegistryCandidate(
-        source_name="KITPro Community Edition starter registry",
-        source_url="https://github.com/KITProHQ/kitpro-privacy",
-        revision=engine.UPSTREAM_REVISION,
-        brokers=[
-            CandidateBroker(
-                id=key,
-                name=item["name"],
-                email=item.get("email", ""),
-                website=bundled_url(item.get("website", "")),
-                rights_url=bundled_url(item.get("rights_url", "")),
-                source=item.get("source", ""),
-                coverage=item.get("only", []),
-                request_subject=item.get("request_subject", ""),
-                delete_url=bundled_url(item.get("delete_url", "")),
-                export_url=bundled_url(item.get("export_url", "")),
-            )
-            for key, item in engine.bundled_brokers().items()
-        ],
-    )
+    payload = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+    if payload.get("schema") != "broker-registry.v1":
+        raise ValueError("Unsupported bundled registry schema")
+    return RegistryCandidate.model_validate(payload)
+
+
+def is_bundled_import(import_id: int, expected_digest: str) -> bool:
+    """Recognize only the exact candidate shipped with this application build."""
+    bundle_digest = digest(normalized(bundled_candidate()))
+    with db.transaction() as conn:
+        row = conn.execute(
+            "SELECT digest FROM registry_imports WHERE id=?", (import_id,)
+        ).fetchone()
+    return bool(row and row["digest"] == expected_digest == bundle_digest)
 
 
 def normalized(candidate: RegistryCandidate):
@@ -167,7 +184,7 @@ def base_digest(conn):
     return digest(current)
 
 
-def broker_fields(item: dict, candidate: dict, import_id: int):
+def broker_fields(item: dict, candidate: dict, import_id: int, official: bool = False):
     return {
         "name": item["name"],
         "email": item["email"],
@@ -182,10 +199,12 @@ def broker_fields(item: dict, candidate: dict, import_id: int):
         "export_url": item["export_url"],
         "active": 1,
         "import_id": import_id,
+        "registry_metadata_json": json.dumps(item.get("metadata", {}), sort_keys=True),
+        "official_registry": int(official),
     }
 
 
-def preview(candidate: RegistryCandidate):
+def preview(candidate: RegistryCandidate, official: bool = False):
     payload = normalized(candidate)
     with db.transaction() as conn:
         existing = {row["id"]: row for row in db.rows(conn, "SELECT * FROM brokers")}
@@ -198,7 +217,7 @@ def preview(candidate: RegistryCandidate):
         duplicates = []
         for item in payload["brokers"]:
             prior = existing.get(item["id"])
-            desired = broker_fields(item, payload, 0)
+            desired = broker_fields(item, payload, 0, official)
             compare = {
                 key: value for key, value in desired.items() if key != "import_id"
             }
@@ -248,7 +267,14 @@ def preview(candidate: RegistryCandidate):
         }
 
 
-def apply(import_id: int, expected_digest: str, accept_duplicates: bool):
+def apply(
+    import_id: int,
+    expected_digest: str,
+    accept_duplicates: bool,
+    official: bool = False,
+    signed_sequence: int | None = None,
+    signed_version: str = "",
+):
     with db.transaction() as conn:
         conn.execute("BEGIN IMMEDIATE")
         staged = conn.execute(
@@ -282,11 +308,33 @@ def apply(import_id: int, expected_digest: str, accept_duplicates: bool):
             prior_row = conn.execute(
                 "SELECT * FROM brokers WHERE id=?", (item["id"],)
             ).fetchone()
-            desired = broker_fields(item, payload, import_id)
+            if prior_row and prior_row["official_registry"] and not official:
+                raise ValueError(
+                    "Local import cannot replace an official registry record"
+                )
+            desired = broker_fields(item, payload, import_id, official)
             if prior_row and all(
                 prior_row[key] == desired[key] for key in desired if key != "import_id"
             ):
                 continue
+            if prior_row and any(
+                prior_row[key] != desired[key]
+                for key in (
+                    "email",
+                    "website",
+                    "rights_url",
+                    "delete_url",
+                    "export_url",
+                )
+            ):
+                conn.execute(
+                    "UPDATE requests SET status='draft',approved_at=NULL WHERE broker_id=? AND status='approved'",
+                    (item["id"],),
+                )
+                conn.execute(
+                    "UPDATE followup_events SET status='draft',approved_at=NULL WHERE request_id IN (SELECT id FROM requests WHERE broker_id=?) AND status='approved'",
+                    (item["id"],),
+                )
             prior = dict(prior_row) if prior_row else None
             conn.execute(
                 "INSERT INTO registry_snapshots VALUES (?,?,?)",
@@ -305,14 +353,55 @@ def apply(import_id: int, expected_digest: str, accept_duplicates: bool):
                     (item["id"], *desired.values(), stamp()),
                 )
             changed += 1
+        if official:
+            proposed_ids = set(proposed_names)
+            for prior_row in conn.execute(
+                "SELECT * FROM brokers WHERE official_registry=1 AND active=1"
+            ).fetchall():
+                if prior_row["id"] in proposed_ids:
+                    continue
+                conn.execute(
+                    "UPDATE requests SET status='draft',approved_at=NULL WHERE broker_id=? AND status='approved'",
+                    (prior_row["id"],),
+                )
+                conn.execute(
+                    "UPDATE followup_events SET status='draft',approved_at=NULL WHERE request_id IN (SELECT id FROM requests WHERE broker_id=?) AND status='approved'",
+                    (prior_row["id"],),
+                )
+                conn.execute(
+                    "INSERT INTO registry_snapshots VALUES (?,?,?)",
+                    (import_id, prior_row["id"], json.dumps(dict(prior_row))),
+                )
+                conn.execute(
+                    "UPDATE brokers SET active=0,updated_at=?,import_id=? WHERE id=?",
+                    (stamp(), import_id, prior_row["id"]),
+                )
+                changed += 1
         conn.execute(
             "UPDATE registry_imports SET status='applied',applied_at=? WHERE id=?",
             (stamp(), import_id),
         )
+        if signed_sequence is not None:
+            if not official or not signed_version:
+                raise ValueError("Signed state requires an official registry update")
+            updated = conn.execute(
+                "UPDATE registry_update_state SET current_version=?,available_version=?,sequence=?,last_import_id=?,last_checked_at=?,last_success_at=?,last_error='' WHERE id=1 AND sequence<?",
+                (
+                    signed_version,
+                    signed_version,
+                    signed_sequence,
+                    import_id,
+                    stamp(),
+                    stamp(),
+                    signed_sequence,
+                ),
+            )
+            if updated.rowcount != 1:
+                raise ValueError("Signed registry sequence already applied")
         return {"changed": changed, "import_id": import_id}
 
 
-def rollback(import_id: int):
+def rollback(import_id: int, official_state: bool = False):
     with db.transaction() as conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
@@ -348,6 +437,13 @@ def rollback(import_id: int):
         conn.execute(
             "UPDATE registry_imports SET status='rolled_back' WHERE id=?", (import_id,)
         )
+        if official_state:
+            updated = conn.execute(
+                "UPDATE registry_update_state SET current_version='local-rollback',last_import_id=NULL,last_error='Local rollback; signed sequence floor retained' WHERE id=1 AND last_import_id=?",
+                (import_id,),
+            )
+            if updated.rowcount != 1:
+                raise ValueError("Official registry state changed before rollback")
         return {"restored": restored, "import_id": import_id}
 
 
